@@ -21,18 +21,26 @@
 
 
 module hazard_unit(
-    input           rst_n, RegWriteM, RegWriteW,
-    input  [4:0]    RD_M, RD_W, Rs1_E, Rs2_E,
-    output [1:0]    ForwardAE, ForwardBE
-    );
-    assign ForwardAE = (rst_n == 1'b0) ? 2'b00 : 
-                       ((RegWriteM == 1'b1) & (RD_M != 5'h00) & (RD_M == Rs1_E)) ? 2'b10 :// uu tien 1: dung ngay ket qua trong mem ( vi moi hon)
-                       ((RegWriteW == 1'b1) & (RD_W != 5'h00) & (RD_W == Rs1_E)) ? 2'b01 : 2'b00;// uu tien 2: dung sau vi du lieu co the cu hon
-    // RegWrite : lenh truoc do cho phep ghi vao thanh ghi nhung ta lay ket qua truoc de nap vao lenh nay(=0 neu la store)
-    // RD_M != 5'h00 : thanh ghi 0 luon = 0 nen ko ?c ?ung vao no
-    // RD_M == Rs1_E : thanh ghi dich cua lenh truoc trung voi thanh ghi dau vao cua lenh nay
-    assign ForwardBE = (rst_n == 1'b0) ? 2'b00 : 
-                       ((RegWriteM == 1'b1) & (RD_M != 5'h00) & (RD_M == Rs2_E)) ? 2'b10 :
-                       ((RegWriteW == 1'b1) & (RD_W != 5'h00) & (RD_W == Rs2_E)) ? 2'b01 : 2'b00;
+    input rst_n, RegWriteM, RegWriteW,
+    input [4:0] RD_E, RD_M, RD_W, Rs1_D, Rs2_D, Rs1_E, Rs2_E,
+    input [1:0] ResultSrcE, ResultSrcM,
+    output StallF, StallD, FlushE,
+    output [1:0] ForwardAE, ForwardBE
+);
+    // The EX/MEM ALU value of a load is its address. Wait for data in WB.
+    wire LoadUse = (ResultSrcE == 2'b01) && (RD_E != 0) &&
+                   ((RD_E == Rs1_D) || (RD_E == Rs2_D));
 
+    assign StallF = rst_n && LoadUse;
+    assign StallD = StallF;
+    assign FlushE = StallF;
+
+    wire ForwardM = RegWriteM && (RD_M != 0) && (ResultSrcM == 2'b00);
+    wire ForwardW = RegWriteW && (RD_W != 0);
+    assign ForwardAE = !rst_n ? 2'b00 :
+                       (ForwardM && RD_M == Rs1_E) ? 2'b10 :
+                       (ForwardW && RD_W == Rs1_E) ? 2'b01 : 2'b00;
+    assign ForwardBE = !rst_n ? 2'b00 :
+                       (ForwardM && RD_M == Rs2_E) ? 2'b10 :
+                       (ForwardW && RD_W == Rs2_E) ? 2'b01 : 2'b00;
 endmodule

@@ -21,7 +21,7 @@
 
 
 module instruction_decode(
-    input           clk, rst_n, RegWriteW,
+    input           clk, rst_n, RegWriteW, FlushE,
     input [4:0]     RDW,
     input [31:0]    InstrD, PCD, PCPlus4D, ResultW,
 
@@ -29,7 +29,7 @@ module instruction_decode(
     output [1:0]    ResultSrcE,
     output [3:0]    ALUControlE,
     output [31:0]   RD1_E, RD2_E, Imm_Ext_E,
-    output [4:0]    RS1_E, RS2_E, RD_E,
+    output [4:0]    RS1_D, RS2_D, RS1_E, RS2_E, RD_E,
     output [31:0]   PCE, PCPlus4E
 );
     wire            RegWriteD,ALUSrcD,MemWriteD,BranchD, JumpD;
@@ -58,13 +58,17 @@ module instruction_decode(
                             .ALUControl(ALUControlD)
                             );
 
+    // Ignore instruction fields which are immediates instead of source registers.
+    assign RS1_D = ((RegWriteD && !JumpD) || MemWriteD || BranchD) ? InstrD[19:15] : 5'd0;
+    assign RS2_D = (InstrD[6:0] == 7'b0110011 || MemWriteD || BranchD) ? InstrD[24:20] : 5'd0;
+
     register_file Resgister_File (
                         .clk(clk),
                         .rst_n(rst_n),
                         .WE3(RegWriteW),
                         .WD3(ResultW),
-                        .A1(InstrD[19:15]),
-                        .A2(InstrD[24:20]),
+                        .A1(RS1_D),
+                        .A2(RS2_D),
                         .A3(RDW),
                         .RD1(RD1_D),
                         .RD2(RD2_D)
@@ -95,6 +99,17 @@ module instruction_decode(
             RS1_D_r         <= 5'h00;
             RS2_D_r         <= 5'h00;
         end
+        else if (FlushE) begin
+            // Bubble: disable all effects and clear the dependency tags.
+            RegWriteD_r  <= 1'b0;
+            MemWriteD_r  <= 1'b0;
+            ResultSrcD_r <= 2'b00;
+            JumpD_r      <= 1'b0;
+            BranchD_r    <= 1'b0;
+            RD_D_r       <= 5'b0;
+            RS1_D_r      <= 5'b0;
+            RS2_D_r      <= 5'b0;
+        end
         else begin
             RegWriteD_r     <= RegWriteD;
             ALUSrcD_r       <= ALUSrcD;
@@ -109,8 +124,8 @@ module instruction_decode(
             RD_D_r          <= InstrD[11:7];
             PCD_r           <= PCD; 
             PCPlus4D_r      <= PCPlus4D;
-            RS1_D_r         <= InstrD[19:15];
-            RS2_D_r         <= InstrD[24:20];
+            RS1_D_r         <= RS1_D;
+            RS2_D_r         <= RS2_D;
         end
     end
 

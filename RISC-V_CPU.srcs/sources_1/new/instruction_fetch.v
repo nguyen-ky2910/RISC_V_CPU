@@ -21,7 +21,7 @@
 
 
 module instruction_fetch(
-    input PCSrcE, rst_n, clk,
+    input PCSrcE, rst_n, clk, StallF, StallD,
     input [31:0]PCTargetE,
     output [31:0] InstrD, PCD, PCPlus4D
     );
@@ -31,7 +31,7 @@ module instruction_fetch(
     //reg la du lieu luu trong buffer register
     //de sau nay decode lay su dung
     mux_2_1 Mux( .a(PCPlus4F), .b(PCTargetE), .s(PCSrcE), .c(PC_F));
-    pc_module PC( .clk(clk), .rst_n(rst_n), .pc_next(PC_F), .pc(PCF));
+    pc_module PC( .clk(clk), .rst_n(rst_n), .pc_next(StallF ? PCF : PC_F), .pc(PCF));
     instruction_memmory IM( .rst_n(rst_n), .A(PCF), .RD(InstrF));
     pc_adder PCA( .a(PCF), .b(32'h00000004), .c(PCPlus4F));
     
@@ -42,7 +42,7 @@ module instruction_fetch(
             PCF_reg <= 32'h00000000;
             PCPlus4F_reg <= 32'h00000000;
         end
-        else begin
+        else if (!StallD) begin
             InstrF_reg <= InstrF;
             PCF_reg <= PCF;
             PCPlus4F_reg <= PCPlus4F;

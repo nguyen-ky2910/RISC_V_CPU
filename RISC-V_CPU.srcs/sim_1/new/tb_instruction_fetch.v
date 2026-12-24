@@ -23,11 +23,13 @@
 
 module tb_instruction_fetch(
 );
-    reg PCSrcE, rst_n, clk;
+    reg PCSrcE, rst_n, clk, stall;
     reg [31:0] PCTargetE;
     wire [31:0] InstrD, PCD, PCPlus4D;
     
     instruction_fetch caoky(
+        .StallF(stall),
+        .StallD(stall),
         .clk(clk), 
         .rst_n(rst_n), 
         .PCSrcE(PCSrcE), 
@@ -37,40 +39,37 @@ module tb_instruction_fetch(
         .PCPlus4D(PCPlus4D)
     );
   
-    initial begin
-        clk = 0;
-        forever #5 clk = ~clk; 
-    end
-       
-    initial begin
-        // --- Giai ?o?n 1: Kh?i t?o ---
-        // B? dòng "clk = 0" ? ?ây ?i nhé, ?ã có ? trên r?i
-        rst_n = 0;      // ?ang Reset
-        PCSrcE = 0;     // Ch?a nh?y
-        PCTargetE = 0;
-        
-        // --- Giai ?o?n 2: Reset h? th?ng ---
-        #10;
-        rst_n = 1;      // Th? Reset
-        
-        // --- Giai ?o?n 3: Ch?y tu?n t? ---
-        // Ch? 50ns ?? th?y PC t?ng: 0 -> 4 -> 8 -> 12 -> 16
-        #50;
-        
-        // --- Giai ?o?n 4: Test l?nh Nh?y (Branch) ---
-        // T?i s??n xu?ng c?a clock (?? tránh race condition), b?t c? nh?y
-        @(negedge clk); 
-        PCSrcE = 1;               // B?t c? nh?y
-        PCTargetE = 32'h00000020; // Nh?y ??n ??a ch? 32 (hex 20)
-        
-        @(negedge clk); // Gi? trong 1 chu k? ?? Mux k?p ch?n
-        
-        // --- Giai ?o?n 5: Quay l?i ch?y tu?n t? ---
-        PCSrcE = 0;     // T?t c? nh?y
-        
-        // Quan sát PC ti?p t?c ch?y t? 32 tr? ?i
-        #40;
+    initial clk = 0;
+    always #5 clk = ~clk;
 
+    task check_fetch;
+        input [31:0] address;
+        begin
+            @(negedge clk);
+            if (PCD !== address || PCPlus4D !== address + 4 ||
+                InstrD !== caoky.IM.mem[address[9:2]])
+                $fatal(1, "Fetch at %h returned PC=%h instruction=%h", address, PCD, InstrD);
+        end
+    endtask
+
+    initial begin
+        rst_n = 0; stall = 0; PCSrcE = 0; PCTargetE = 32;
+        @(negedge clk);
+        if ({PCD, PCPlus4D, InstrD} !== 96'b0) $fatal(1, "Fetch reset");
+        rst_n = 1;
+        check_fetch(0);
+        check_fetch(4);
+        stall = 1;
+        check_fetch(4);
+        check_fetch(4);
+        stall = 0;
+        check_fetch(8);
+        PCSrcE = 1;
+        check_fetch(12);
+        PCSrcE = 0;
+        check_fetch(32);
+        check_fetch(36);
+        $display("PASS tb_instruction_fetch");
         $finish;
     end
 endmodule

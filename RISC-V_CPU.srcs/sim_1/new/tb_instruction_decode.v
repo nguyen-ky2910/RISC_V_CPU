@@ -46,6 +46,7 @@ module tb_instruction_decode;
 
     // 2. Kh?i t?o DUT (Device Under Test)
     instruction_decode caoky (
+        .FlushE(1'b0),
         .clk(clk), 
         .rst_n(rst_n), 
         .RegWriteW(RegWriteW), 
