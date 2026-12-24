@@ -23,7 +23,7 @@ module RISC_V_CPU(
     input clk, rst_n
 );
  
-    wire PCSrcE, RegWriteW, RegWriteE, ALUSrcE, MemWriteE, JumpE, BranchE, RegWriteM, MemWriteM;
+    wire JalrE, PCSrcE, RegWriteW, RegWriteE, ALUSrcE, MemWriteE, JumpE, BranchE, RegWriteM, MemWriteM;
     wire [1:0] ResultSrcE, ResultSrcM, ResultSrcW;
     wire [3:0] ALUControlE;
     wire [4:0] RD_E, RD_M, RDW;
@@ -49,6 +49,7 @@ module RISC_V_CPU(
 
     instruction_decode Decode (
                         .Funct3E(Funct3E),
+                        .JalrE(JalrE),
                         .FlushE(FlushE),
                         .RS1_D(RS1_D),
                         .RS2_D(RS2_D),
@@ -79,6 +80,7 @@ module RISC_V_CPU(
 
     instruction_execute Execute (
                         .Funct3E(Funct3E),
+                        .JalrE(JalrE),
                         .clk(clk), 
                         .rst_n(rst_n), 
                         .RegWriteE(RegWriteE), 

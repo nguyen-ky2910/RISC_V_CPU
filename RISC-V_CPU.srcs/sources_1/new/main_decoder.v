@@ -21,40 +21,28 @@
 
 // module nay se quyet dinh cho chiec luoc chung( ghi RAM, ghi thanh ghi, loai so hang nao)
 module main_decoder(
-    input [6:0]Op,
-    output RegWrite, MemWrite, Branch, ALUSrc, Jump,
-    output [1:0] ALUOp, ImmSrc, ResultSrc
-    );
-//0110011	R-Type	add, sub, ...	tinh toan binh thuong voi cac thanh ghi
-//0010011	I-Type	addi, ori...	tinh toan voi so hang (immediate)
-//0000011	Load	lw	            doc du lieu tu bo nho
-//0100011	Store	sw	            ghi du lieu tu bo nho
-//1100011	Branch	beq	            re nhanh co dieu kien
-//1101111   Jump    jal             nhay ko dieu kien
-    assign RegWrite  = ( Op == 7'b0110011 || Op == 7'b0010011 || Op == 7'b0000011|| Op == 7'b1101111) ? 1'b1// cho phep ghi vao register file
-                                                                                 : 1'b0;// ko cho ghi vao register file
- 
-    assign ResultSrc = (Op == 7'b0000011) ? 2'b01 : // lw -> lay tu bo nho
-                       (Op == 7'b1101111) ? 2'b10 : // jal -> lay PC + 4 ( de lay dia chi tra ve bo nho)
-                                            2'b00;  // mac dinh --> lay ALU
- 
-    assign MemWrite  = ( Op == 7'b0100011 ) ? 1'b1  // cho ghi vao RAM (store)
-                                            : 1'b0; // ko cho ghi vao RAM 
-  
-    assign Branch =    ( Op == 7'b1100011 ) ? 1'b1  // cho nhay
-                                            : 1'b0; // ko cho nhay
-  
-    assign Jump      = (Op == 7'b1101111) ? 1'b1 : 1'b0;
-    
-    assign ALUSrc =    ( Op == 7'b0000011 || Op == 7'b0100011 || Op == 7'b0010011 ) ? 1'b1  // chon dau vao thu 2 cua ALU la so hang
-                                                                                  : 1'b0; // chon dau vao thu 2 cua ALU la thanh ghi
-   
-    assign ImmSrc    = (Op == 7'b0100011) ? 2'b01 : // S-type
-                       (Op == 7'b1100011) ? 2'b10 : // B-type
-                       (Op == 7'b1101111) ? 2'b11 : // J-type 
-                                            2'b00;  // I-type
-   
-    assign ALUOp =     (Op == 7'b0110011 || Op == 7'b0010011) ? 2'b10 : // bao ALU decoder tu nhin vao funct3/7 ma tinh di
-                       (Op == 7'b1100011) ? 2'b01 : // bao ALU decoder lam phep tru( sub ) de so sanh 2 so
-                                            2'b00 ; // bao ALU decoder lam phep cong de tinh dia chi bo nho = base + offset
+    input [6:0] Op,
+    output RegWrite, MemWrite, Branch, ALUSrc, Jump, Jalr,
+    output [1:0] ALUOp, ResultSrc,
+    output [2:0] ImmSrc
+);
+    wire RegALU = (Op == 7'b0110011);
+    wire ImmALU = (Op == 7'b0010011);
+    wire Load   = (Op == 7'b0000011);
+    wire Upper  = (Op == 7'b0110111) || (Op == 7'b0010111); // LUI, AUIPC
+    wire Jal    = (Op == 7'b1101111);
+
+    assign MemWrite  = (Op == 7'b0100011);
+    assign Branch    = (Op == 7'b1100011);
+    assign Jalr      = (Op == 7'b1100111);
+    assign Jump      = Jal || Jalr;
+    assign RegWrite  = RegALU || ImmALU || Load || Jump || Upper;
+    assign ALUSrc    = ImmALU || Load || MemWrite || Upper || Jump;
+    assign ResultSrc = Load ? 2'b01 : Jump ? 2'b10 : 2'b00;
+    assign ALUOp     = (RegALU || ImmALU) ? 2'b10 : Branch ? 2'b01 : 2'b00;
+    assign ImmSrc    = MemWrite ? 3'b001 : // S
+                       Branch   ? 3'b010 : // B
+                       Jal      ? 3'b011 : // J
+                       Upper    ? 3'b100 : // U
+                                  3'b000;  // I, including JALR
 endmodule

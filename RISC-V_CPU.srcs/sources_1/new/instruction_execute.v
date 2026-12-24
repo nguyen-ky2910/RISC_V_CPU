@@ -21,7 +21,7 @@
 
 
 module instruction_execute(
-    input clk, rst_n, RegWriteE, ALUSrcE, MemWriteE, JumpE, BranchE,
+    input clk, rst_n, RegWriteE, ALUSrcE, MemWriteE, JumpE, JalrE, BranchE,
     input [1:0] ResultSrcE,
     input [3:0] ALUControlE,
     input [2:0] Funct3E,
@@ -80,11 +80,13 @@ module instruction_execute(
         .Negative()  // Unconnected
     );
 
+    wire [31:0] TargetSum;
     pc_adder branch_adder (
-        .a(PCE),
+        .a(JalrE ? Src_A : PCE),
         .b(Imm_Ext_E),
-        .c(PCTargetE)
+        .c(TargetSum)
     );
+    assign PCTargetE = JalrE ? {TargetSum[31:1], 1'b0} : TargetSum;
 
     always @(posedge clk or negedge rst_n) begin// them reset muc thap de bat dong bo
         if(rst_n == 1'b0) begin

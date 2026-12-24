@@ -9,6 +9,8 @@ module tb_pipeline;
     always #5 clk = ~clk;
 
     always @(posedge clk) begin
+        if (rst_n && caoky.JalrE && caoky.PCTargetE !== 32'd132)
+            $fatal(1, "JALR must use forwarded rs1 and clear bit 0");
         if (!rst_n)
             stalls <= 0;
         else if (caoky.StallF)
@@ -50,7 +52,14 @@ module tb_pipeline;
         caoky.Fetch.IM.mem[24] = 32'h00102023; // wrong-path store
         caoky.Fetch.IM.mem[25] = 32'h06300613; // wrong-path register write
         caoky.Fetch.IM.mem[26] = 32'h00168713; // addi x14,x13,1
-        caoky.Fetch.IM.mem[27] = 32'h0000006f; // jal x0,0
+        caoky.Fetch.IM.mem[27] = 32'h800087b7; // lui x15,0x80008
+        caoky.Fetch.IM.mem[28] = 32'h10008817; // auipc x16,0x10008 (PC=112)
+        caoky.Fetch.IM.mem[29] = 32'h08100893; // addi x17,x0,129
+        caoky.Fetch.IM.mem[30] = 32'h00488967; // jalr x18,4(x17) -> 132
+        caoky.Fetch.IM.mem[31] = 32'h00102023; // wrong-path store
+        caoky.Fetch.IM.mem[32] = 32'h06300613; // wrong-path register write
+        caoky.Fetch.IM.mem[33] = 32'hfff90993; // addi x19,x18,-1
+        caoky.Fetch.IM.mem[34] = 32'h0000006f; // jal x0,0
 
         repeat (2) @(negedge clk);
         rst_n = 1;
@@ -71,6 +80,12 @@ module tb_pipeline;
         if (caoky.Decode.Resgister_File.register[13] !== 96 ||
             caoky.Decode.Resgister_File.register[14] !== 97)
             $fatal(1, "JAL target or link");
+        if (caoky.Decode.Resgister_File.register[15] !== 32'h80008000 ||
+            caoky.Decode.Resgister_File.register[16] !== 32'h10008070)
+            $fatal(1, "Upper immediate or AUIPC base");
+        if (caoky.Decode.Resgister_File.register[18] !== 124 ||
+            caoky.Decode.Resgister_File.register[19] !== 123)
+            $fatal(1, "JALR target or link");
         $display("PASS tb_pipeline");
         $finish;
     end

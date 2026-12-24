@@ -29,12 +29,14 @@ module instruction_decode(
     output [1:0]    ResultSrcE,
     output [3:0]    ALUControlE,
     output reg [2:0] Funct3E,
+    output reg JalrE,
     output [31:0]   RD1_E, RD2_E, Imm_Ext_E,
     output [4:0]    RS1_D, RS2_D, RS1_E, RS2_E, RD_E,
     output [31:0]   PCE, PCPlus4E
 );
-    wire            RegWriteD,ALUSrcD,MemWriteD,BranchD, JumpD;
-    wire [1:0]      ImmSrcD,ResultSrcD;
+    wire            RegWriteD,ALUSrcD,MemWriteD,BranchD, JumpD, JalrD;
+    wire [2:0]      ImmSrcD;
+    wire [1:0]      ResultSrcD;
     wire [3:0]      ALUControlD;
     wire [31:0]     RD1_D, RD2_D, Imm_Ext_D;
 
@@ -53,6 +55,7 @@ module instruction_decode(
                             .MemWrite(MemWriteD),
                             .ResultSrc(ResultSrcD),
                             .Jump(JumpD),
+                            .Jalr(JalrD),
                             .Branch(BranchD),
                             .funct3(InstrD[14:12]),
                             .funct7(InstrD[31:25]),
@@ -60,7 +63,7 @@ module instruction_decode(
                             );
 
     // Ignore instruction fields which are immediates instead of source registers.
-    assign RS1_D = ((RegWriteD && !JumpD) || MemWriteD || BranchD) ? InstrD[19:15] : 5'd0;
+    assign RS1_D = ((RegWriteD && ImmSrcD == 3'b000) || MemWriteD || BranchD) ? InstrD[19:15] : 5'd0;
     assign RS2_D = (InstrD[6:0] == 7'b0110011 || MemWriteD || BranchD) ? InstrD[24:20] : 5'd0;
 
     register_file Resgister_File (
@@ -92,6 +95,7 @@ module instruction_decode(
             BranchD_r       <= 1'b0;
             ALUControlD_r   <= 4'b0000;
             Funct3E         <= 3'b0;
+            JalrE           <= 1'b0;
             RD1_D_r         <= 32'h00000000; 
             RD2_D_r         <= 32'h00000000; 
             Imm_Ext_D_r     <= 32'h00000000;
@@ -109,6 +113,7 @@ module instruction_decode(
             JumpD_r      <= 1'b0;
             BranchD_r    <= 1'b0;
             Funct3E      <= 3'b0;
+            JalrE        <= 1'b0;
             RD_D_r       <= 5'b0;
             RS1_D_r      <= 5'b0;
             RS2_D_r      <= 5'b0;
@@ -122,7 +127,9 @@ module instruction_decode(
             BranchD_r       <= BranchD;
             ALUControlD_r   <= ALUControlD;
             Funct3E         <= InstrD[14:12];
-            RD1_D_r         <= RD1_D; 
+            JalrE           <= JalrD;
+            // U-type has no rs1. LUI adds zero, AUIPC adds this instruction's PC.
+            RD1_D_r         <= (InstrD[6:0] == 7'b0010111) ? PCD : RD1_D;
             RD2_D_r         <= RD2_D; 
             Imm_Ext_D_r     <= Imm_Ext_D;
             RD_D_r          <= InstrD[11:7];

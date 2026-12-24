@@ -23,19 +23,21 @@
 module control_unit_top(
     input [6:0]Op,funct7, 
     input [2:0]funct3, 
-    output RegWrite,ALUSrc,MemWrite,Branch, Jump,
-    output [1:0]ImmSrc, ResultSrc,
+    output RegWrite,ALUSrc,MemWrite,Branch, Jump, Jalr,
+    output [2:0] ImmSrc,
+    output [1:0] ResultSrc,
     output [3:0]ALUControl
     );
     wire [1:0]ALUOp;
     
     main_decoder Main_Decoder(
-                .Op(Op),
+                .Op((Op == 7'b1100111 && funct3 != 0) ? 7'b0 : Op),
                 .RegWrite(RegWrite),
                 .ImmSrc(ImmSrc),
                 .MemWrite(MemWrite),
                 .ResultSrc(ResultSrc),
                 .Jump(Jump),
+                .Jalr(Jalr),
                 .Branch(Branch),
                 .ALUSrc(ALUSrc),
                 .ALUOp(ALUOp)
