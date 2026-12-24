@@ -32,6 +32,6 @@ module instruction_writeback(
     assign ResultW = (ResultSrcW == 2'b00) ? ALU_ResultW :
                      (ResultSrcW == 2'b01) ? ReadDataW :
                      (ResultSrcW == 2'b10) ? PCPlus4W : 
-                     32'h00000011; //truong hop mac dinh
+                     32'b0; // Reserved result source
 
 endmodule

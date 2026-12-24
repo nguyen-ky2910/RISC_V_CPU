@@ -42,7 +42,9 @@ module register_file(
         end
     end
     
-    assign RD1 = (A1 == 5'b0) ? 32'b0 : register[A1];
-    assign RD2 = (A2 == 5'b0) ? 32'b0 : register[A2];
-
+    // WB and ID/EX latch on the same edge. Bypass WD3 before that edge.
+    assign RD1 = (A1 == 0) ? 32'b0 :
+                 (WE3 && A1 == A3) ? WD3 : register[A1];
+    assign RD2 = (A2 == 0) ? 32'b0 :
+                 (WE3 && A2 == A3) ? WD3 : register[A2];
 endmodule

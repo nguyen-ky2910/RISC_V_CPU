@@ -37,39 +37,30 @@ module tb_instruction_writeback;
         .ResultW(ResultW)
     );
 
+    task check_source;
+        input [1:0] sel;
+        input [31:0] expected;
+        begin
+            ResultSrcW = sel;
+            #1;
+            if (ResultW !== expected)
+                $fatal(1, "WB select %b got %h expected %h", sel, ResultW, expected);
+        end
+    endtask
+
     initial begin
-        // Kh?i t?o d? li?u m?u (Hex) ?? d? nh?n di?n trên Waveform
-        ALU_ResultW = 32'hAAAA_AAAA; 
-        ReadDataW   = 32'hBBBB_BBBB;
-        PCPlus4W    = 32'hCCCC_CCCC;
-        
-        // --- Test Case 1: Ch?n ALU (00) ---
-        // K?t qu? mong ??i trên Waveform: ResultW = AAAAAAAA
-        ResultSrcW = 2'b00;
-        #10; // Ch? 10ns
-
-        // --- Test Case 2: Ch?n Memory (01) ---
-        // K?t qu? mong ??i: ResultW = BBBBBBBB
-        ResultSrcW = 2'b01;
-        #10;
-
-        // --- Test Case 3: Ch?n PC+4 (10) ---
-        // K?t qu? mong ??i: ResultW = CCCCCCCC
-        ResultSrcW = 2'b10;
-        #10;
-
-        // --- Test Case 4: Tr??ng h?p l? (11) ---
-        // K?t qu? mong ??i: ResultW = XXXXXXXX (??)
-        ResultSrcW = 2'b11;
-        #10;
-
-        // --- Test Case 5: D? li?u thay ??i t?c th?i ---
-        // Quay l?i ch?n ALU, ??i giá tr? ??u vào -> Output ph?i ??i theo ngay l?p t?c
-        ResultSrcW = 2'b00;
-        #5 ALU_ResultW = 32'h1234_5678;
-        #10;
-
-        $finish; // D?ng mô ph?ng
+        ALU_ResultW = 32'haaaa_aaaa;
+        ReadDataW = 32'hbbbb_bbbb;
+        PCPlus4W = 32'hcccc_cccc;
+        check_source(2'b00, ALU_ResultW);
+        check_source(2'b01, ReadDataW);
+        check_source(2'b10, PCPlus4W);
+        check_source(2'b11, 0);
+        check_source(2'b00, ALU_ResultW);
+        ALU_ResultW = 32'h1234_5678;
+        #1;
+        if (ResultW !== ALU_ResultW) $fatal(1, "WB did not follow the ALU");
+        $display("PASS tb_instruction_writeback");
+        $finish;
     end
-
 endmodule

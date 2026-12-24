@@ -121,6 +121,16 @@ module tb_instruction_decode;
         if (ALUControlE !== 0 || ALUSrcE !== 1 || MemWriteE !== 1 ||
             RegWriteE !== 0 || Imm_Ext_E !== -32'd4)
             $fatal(1, "SW must add base and offset");
+        // The WB value must be visible to both ports on this same edge.
+        RegWriteW = 1; RDW = 1; ResultW = 32'd42;
+        decode(32'h001081b3); // add x3,x1,x1
+        if (RD1_E !== 42 || RD2_E !== 42) $fatal(1, "WB to ID bypass");
+        RegWriteW = 0; ResultW = 32'd99;
+        decode(32'h002081b3);
+        if (RD1_E !== 42 || RD2_E !== 25) $fatal(1, "Disabled write");
+        RegWriteW = 1; RDW = 0; ResultW = 32'hffffffff;
+        decode(32'h000001b3); // add x3,x0,x0
+        if (RD1_E !== 0 || RD2_E !== 0) $fatal(1, "x0 bypassed a write");
         $display("PASS tb_instruction_decode");
         $finish;
     end
