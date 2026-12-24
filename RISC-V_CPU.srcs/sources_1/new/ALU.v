@@ -20,48 +20,38 @@
 //////////////////////////////////////////////////////////////////////////////////
 
 
-module ALU( 
+module ALU(
     input [31:0] A, B,
-    input [2:0] ALUControl,// tin hieu chon phep tinh
-    output Carry,          // bien nho
-    output OverFlow,       // kiem tra tran so
-    output Zero,           // xac dinh co nhay hay ko
-    output Negative,       // dau
-    output [31:0] Result   // ket qua
-    );
-    
-    wire Cout;
+    input [3:0] ALUControl,
+    output Carry, OverFlow, Zero, Negative,
+    output reg [31:0] Result
+);
+    wire Sub = (ALUControl == 4'b0001);
+    wire Arithmetic = Sub || (ALUControl == 4'b0000);
+    wire [31:0] B_eff = Sub ? ~B : B;
     wire [31:0] Sum;
-    
-    assign Sum = (ALUControl[0] == 1'b0) ? A + B:        // cong binh thuong
-                                          A + ((~B) + 1);// tru ( cong voi so bu 2)
+    wire Cout;
 
-    assign {Cout, Result} = (ALUControl == 3'b000) ? Sum :    // cong binh thuong
-                            (ALUControl == 3'b001) ? Sum :    // tru ( cong voi so bu 2)
-                            (ALUControl == 3'b010) ? A & B :  // AND
-                            (ALUControl == 3'b011) ? A | B :  //OR
-                            (ALUControl == 3'b101) ? {{32{1'b0}}, Sum[31]} :// kiem tra phep tru de nhay( neu = 1 => ko nhay)
-                                                     {33{1'b0}};            // neu = 0 => ko nhay
-    assign OverFlow = ((Sum[31] ^ A[31]) & //kiem tra su bien doi dau ( neu A duong ma ket qua am thi dang nghi)
-                      (~(ALUControl[0] ^ B[31] ^ A[31])) & 
-//truong hop phep cong (ALUControl[0] = 0): 
-//bieu thuc tro thanh : ~(0 ^ B[31] ^ A[31]) = ~(A[31] ^ B[31]).
-//phep XNOR (not XOR) nay tra ve 1 khi A va B cung dau
-//tran so chi xay ra khi cong 2 so cung dau ( duong + duong hoac am + am)
+    // Keep the carry bit. For subtraction Carry=1 means no borrow.
+    assign {Cout, Sum} = {1'b0, A} + {1'b0, B_eff} + {32'b0, Sub};
+    assign Carry = Arithmetic && Cout;
+    assign OverFlow = Arithmetic && (A[31] == B_eff[31]) && (Sum[31] != A[31]);
 
-//truong hop phep tru (ALUControl[0] = 1):
-//bieu thuc tro thanh ~(1 ^ B[31] ^ A[31]) <=> A[31] ^ B[31]
-//phep XOR nay tra ve 1 khi A va B trai dau
-//tran so khi tru chi xay ra khi 2 so trai dau( duong - am = duong lon hoac am - duong = am lon)
-                      (~ALUControl[1]));// chi xet dau cong tru, ~ALUControl[1] = 1 khi ALUControl[1] =0)
-    
-    assign Carry = ((~ALUControl[1]) & Cout);// bien nho chi co khi thuc hien phep cong tru
-    assign Zero = &(~Result);// nhay khi Result full 0, chi can co 1 bit 1 thi ko nhay
-    assign Negative = Result[31]; // bit dau    
+    always @(*) begin
+        case (ALUControl)
+            4'b0000, 4'b0001: Result = Sum;                    // ADD, SUB
+            4'b0010: Result = A & B;                           // AND
+            4'b0011: Result = A | B;                           // OR
+            4'b0100: Result = A ^ B;                           // XOR
+            4'b0101: Result = {31'b0, $signed(A) < $signed(B)}; // SLT
+            4'b0110: Result = A >> B[4:0];                     // SRL
+            4'b0111: Result = $signed(A) >>> B[4:0];           // SRA
+            4'b1000: Result = A << B[4:0];                     // SLL
+            4'b1001: Result = {31'b0, A < B};                  // SLTU
+            default: Result = 32'b0;
+        endcase
+    end
+
+    assign Zero = (Result == 0);
+    assign Negative = Result[31];
 endmodule
-
-
-
-
-
-

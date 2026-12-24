@@ -37,8 +37,8 @@
       <obj_property name="ObjectShortName">InstrD[31:0]</obj_property>
    </wvobject>
    <wvobject fp_name="/tb_RISC_V_CPU/caoky/ALUControlE" type="array">
-      <obj_property name="ElementShortName">ALUControlE[2:0]</obj_property>
-      <obj_property name="ObjectShortName">ALUControlE[2:0]</obj_property>
+      <obj_property name="ElementShortName">ALUControlE[3:0]</obj_property>
+      <obj_property name="ObjectShortName">ALUControlE[3:0]</obj_property>
    </wvobject>
    <wvobject fp_name="/tb_RISC_V_CPU/caoky/RD1_E" type="array">
       <obj_property name="ElementShortName">RD1_E[31:0]</obj_property>

@@ -39,7 +39,7 @@ module tb_instruction_decode;
     // Các tín hi?u Output c?n quan sát (Execute Stage)
     wire RegWriteE, ALUSrcE, MemWriteE, JumpE, BranchE;
     wire [1:0] ResultSrcE;
-    wire [2:0] ALUControlE;
+    wire [3:0] ALUControlE;
     wire [31:0] RD1_E, RD2_E, Imm_Ext_E;
     wire [4:0] RS1_E, RS2_E, RD_E;
     wire [31:0] PCE, PCPlus4E;

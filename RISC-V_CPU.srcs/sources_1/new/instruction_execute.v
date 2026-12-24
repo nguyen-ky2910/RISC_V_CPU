@@ -23,7 +23,7 @@
 module instruction_execute(
     input clk, rst_n, RegWriteE, ALUSrcE, MemWriteE, JumpE, BranchE,
     input [1:0] ResultSrcE,
-    input [2:0] ALUControlE,
+    input [3:0] ALUControlE,
     input [31:0] RD1_E, RD2_E, Imm_Ext_E,
     input [4:0] RD_E,
     input [31:0] PCE, PCPlus4E,

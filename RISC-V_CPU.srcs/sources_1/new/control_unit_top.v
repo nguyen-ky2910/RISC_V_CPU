@@ -25,7 +25,7 @@ module control_unit_top(
     input [2:0]funct3, 
     output RegWrite,ALUSrc,MemWrite,Branch, Jump,
     output [1:0]ImmSrc, ResultSrc,
-    output [2:0]ALUControl
+    output [3:0]ALUControl
     );
     wire [1:0]ALUOp;
     

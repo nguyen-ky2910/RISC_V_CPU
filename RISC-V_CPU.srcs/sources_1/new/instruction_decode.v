@@ -27,19 +27,19 @@ module instruction_decode(
 
     output RegWriteE,ALUSrcE,MemWriteE,BranchE, JumpE,
     output [1:0]    ResultSrcE,
-    output [2:0]    ALUControlE,
+    output [3:0]    ALUControlE,
     output [31:0]   RD1_E, RD2_E, Imm_Ext_E,
     output [4:0]    RS1_E, RS2_E, RD_E,
     output [31:0]   PCE, PCPlus4E
 );
     wire            RegWriteD,ALUSrcD,MemWriteD,BranchD, JumpD;
     wire [1:0]      ImmSrcD,ResultSrcD;
-    wire [2:0]      ALUControlD;
+    wire [3:0]      ALUControlD;
     wire [31:0]     RD1_D, RD2_D, Imm_Ext_D;
 
     reg             RegWriteD_r,ALUSrcD_r,MemWriteD_r,BranchD_r, JumpD_r;
     reg [1:0]       ResultSrcD_r;
-    reg [2:0]       ALUControlD_r;
+    reg [3:0]       ALUControlD_r;
     reg [31:0]      RD1_D_r, RD2_D_r, Imm_Ext_D_r;
     reg [4:0]       RD_D_r, RS1_D_r, RS2_D_r;
     reg [31:0]      PCD_r, PCPlus4D_r;
@@ -85,7 +85,7 @@ module instruction_decode(
             ResultSrcD_r    <= 2'b00;
             JumpD_r         <= 1'b0;
             BranchD_r       <= 1'b0;
-            ALUControlD_r   <= 3'b000;
+            ALUControlD_r   <= 4'b0000;
             RD1_D_r         <= 32'h00000000; 
             RD2_D_r         <= 32'h00000000; 
             Imm_Ext_D_r     <= 32'h00000000;
