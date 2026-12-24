@@ -54,7 +54,7 @@ module main_decoder(
                        (Op == 7'b1101111) ? 2'b11 : // J-type 
                                             2'b00;  // I-type
    
-    assign ALUOp =     (Op == 7'b0110011 || 7'b0010011 ) ? 2'b10 : // bao ALU decoder tu nhin vao funct3/7 ma tinh di
+    assign ALUOp =     (Op == 7'b0110011 || Op == 7'b0010011) ? 2'b10 : // bao ALU decoder tu nhin vao funct3/7 ma tinh di
                        (Op == 7'b1100011) ? 2'b01 : // bao ALU decoder lam phep tru( sub ) de so sanh 2 so
                                             2'b00 ; // bao ALU decoder lam phep cong de tinh dia chi bo nho = base + offset
 endmodule

@@ -37,7 +37,8 @@ module tb_instruction_decode;
     reg [31:0] PCPlus4D;
 
     // Các tín hi?u Output c?n quan sát (Execute Stage)
-    wire RegWriteE, ALUSrcE, MemWriteE, ResultSrcE, BranchE;
+    wire RegWriteE, ALUSrcE, MemWriteE, JumpE, BranchE;
+    wire [1:0] ResultSrcE;
     wire [2:0] ALUControlE;
     wire [31:0] RD1_E, RD2_E, Imm_Ext_E;
     wire [4:0] RS1_E, RS2_E, RD_E;
@@ -57,7 +58,8 @@ module tb_instruction_decode;
         .ALUSrcE(ALUSrcE), 
         .MemWriteE(MemWriteE), 
         .ResultSrcE(ResultSrcE), 
-        .BranchE(BranchE), 
+        .BranchE(BranchE),
+        .JumpE(JumpE),
         .ALUControlE(ALUControlE), 
         .RD1_E(RD1_E), 
         .RD2_E(RD2_E), 
@@ -69,96 +71,57 @@ module tb_instruction_decode;
         .PCPlus4E(PCPlus4E)
     );
 
+    initial clk = 0;
+    always #5 clk = ~clk;
+
+    // Drive on falling edges, sample after the ID/EX register updates.
+    task decode;
+        input [31:0] instruction;
+        begin
+            InstrD = instruction;
+            @(negedge clk);
+            PCD = PCD + 4;
+            PCPlus4D = PCPlus4D + 4;
+        end
+    endtask
+
     initial begin
-    clk = 0;
-    forever #5 clk = ~clk;
-    end 
-    
-    initial begin
-        // --- Kh?i t?o giá tr? ban ??u ---
-        clk = 0;
-        rst_n = 0; // Reset h? th?ng
+        rst_n = 0;
         RegWriteW = 0;
         RDW = 0;
         ResultW = 0;
         InstrD = 0;
         PCD = 0;
-        PCPlus4D = 0;
-
-        // --- B?t ??u Test ---
-        $display("Time\t Instr Type\t RegWriteE\t ALUCtrl\t RD1\t RD2\t Imm_Ext");
-        
-        // 1. Nh? Reset
-        #10 rst_n = 1;
-
-        // ------------------------------------------------------------
-        // B??C 1: N?P D? LI?U (Setup)
-        // Ghi giá tr? 15 vào thanh ghi x1 và giá tr? 25 vào thanh ghi x2
-        // Thao tác này gi? l?p tín hi?u t? Writeback Stage h?i ti?p v?
-        // ------------------------------------------------------------
-        #10;
-        // Ghi x1 = 15
-        RegWriteW = 1; RDW = 5'd1; ResultW = 32'd15; 
-        #10;
-        // Ghi x2 = 25
-        RegWriteW = 1; RDW = 5'd2; ResultW = 32'd25; 
-        #10;
-        // T?t ghi
+        PCPlus4D = 4;
+        @(negedge clk);
+        rst_n = 1;
+        RegWriteW = 1;
+        RDW = 1; ResultW = 15;
+        @(negedge clk);
+        RDW = 2; ResultW = 25;
+        @(negedge clk);
         RegWriteW = 0;
 
-        // ------------------------------------------------------------
-        // B??C 2: TEST L?NH R-TYPE (ADD x3, x1, x2)
-        // Machine Code: 0000000 00010 00001 000 00011 0110011
-        // rs2=x2, rs1=x1, funct3=0, rd=x3, opcode=R-type
-        // ------------------------------------------------------------
-        InstrD = 32'h002081B3; 
-        PCD = 32'h00000004;
-        PCPlus4D = 32'h00000008;
-        
-        // Ch? 1 chu k? ?? d? li?u ?i qua Pipeline Register
-        #10; 
-        $display("%0t\t R-Type (ADD)\t %b\t\t %b\t\t %d\t %d\t %h", 
-                 $time, RegWriteE, ALUControlE, RD1_E, RD2_E, Imm_Ext_E);
-        
-        // Mong ??i: 
-        // RD1_E = 15 (x1), RD2_E = 25 (x2)
-        // ALUControlE = 000 (Add), RegWriteE = 1
-
-        // ------------------------------------------------------------
-        // B??C 3: TEST L?NH I-TYPE (ADDI x4, x1, -5)
-        // Imm = -5 (12 bit: FFB), rs1=x1, rd=x4
-        // Machine Code: 111111111011 00001 000 00100 0010011
-        // Hex: FFB08213
-        // ------------------------------------------------------------
-        InstrD = 32'hFFB08213;
-        PCD = 32'h00000008;
-        
-        #10;
-        $display("%0t\t I-Type (ADDI)\t %b\t\t %b\t\t %d\t %d\t %d", 
-                 $time, RegWriteE, ALUControlE, RD1_E, RD2_E, $signed(Imm_Ext_E));
-
-        // Mong ??i:
-        // RD1_E = 15 (x1)
-        // Imm_Ext_E = -5 (FFFFFFFB)
-        // ALUSrcE = 1 (Ch?n Imm)
-
-        // ------------------------------------------------------------
-        // B??C 4: TEST L?NH BRANCH (BEQ x1, x2, offset)
-        // Opcode Branch: 1100011
-        // ------------------------------------------------------------
-        InstrD = 32'h00208463; // beq x1, x2, 8
-        PCD = 32'h0000000C;
-
-        #10;
-        $display("%0t\t Branch (BEQ)\t %b\t\t %b\t\t %d\t %d\t %d", 
-                 $time, RegWriteE, ALUControlE, RD1_E, RD2_E, Imm_Ext_E);
-
-        // Mong ??i:
-        // BranchE = 1, ALUControlE = 001 (Sub ?? so sánh)
-        // RegWriteE = 0 (Không ghi thanh ghi)
-
-        // K?t thúc mô ph?ng
-        #20 $finish;
+        decode(32'h002081b3); // add x3,x1,x2
+        if ({RD1_E, RD2_E, RD_E} !== {32'd15, 32'd25, 5'd3} ||
+            RegWriteE !== 1 || ALUSrcE !== 0 || ALUControlE !== 0)
+            $fatal(1, "ADD decode");
+        decode(32'hffb08213); // addi x4,x1,-5
+        if (Imm_Ext_E !== -32'd5 || ALUSrcE !== 1 || ALUControlE !== 0)
+            $fatal(1, "ADDI decode");
+        decode(32'h00208463); // beq x1,x2,+8
+        if (BranchE !== 1 || RegWriteE !== 0 || JumpE !== 0 ||
+            Imm_Ext_E !== 8 || ALUControlE !== 1)
+            $fatal(1, "BEQ must compare registers");
+        decode(32'h0040a183); // lw x3,4(x1)
+        if (ALUControlE !== 0 || ALUSrcE !== 1 || ResultSrcE !== 2'b01 ||
+            RegWriteE !== 1 || MemWriteE !== 0 || Imm_Ext_E !== 4)
+            $fatal(1, "LW must add base and offset");
+        decode(32'hfe20ae23); // sw x2,-4(x1)
+        if (ALUControlE !== 0 || ALUSrcE !== 1 || MemWriteE !== 1 ||
+            RegWriteE !== 0 || Imm_Ext_E !== -32'd4)
+            $fatal(1, "SW must add base and offset");
+        $display("PASS tb_instruction_decode");
+        $finish;
     end
-
 endmodule
