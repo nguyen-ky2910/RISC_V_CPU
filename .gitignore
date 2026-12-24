@@ -2,3 +2,9 @@
 *.hw/
 *.ip_user_files/
 *.sim/
+*.runs/
+*.gen/
+*.jou
+*.log
+.Xil/
+__pycache__/
