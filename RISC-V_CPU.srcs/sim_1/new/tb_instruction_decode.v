@@ -127,6 +127,10 @@ module tb_instruction_decode;
             $fatal(1, "JAL negative offset");
         decode(32'h004091e7); // Reserved JALR funct3
         if (JumpE !== 0 || RegWriteE !== 0) $fatal(1, "Invalid JALR");
+        decode(32'h022081b3); // MUL belongs to the M extension
+        if (RegWriteE !== 0) $fatal(1, "Unsupported MUL decoded as ADD");
+        decode(32'h0020b023); // Invalid RV32 store size
+        if (MemWriteE !== 0) $fatal(1, "Invalid store");
         // The WB value must be visible to both ports on this same edge.
         RegWriteW = 1; RDW = 1; ResultW = 32'd42;
         decode(32'h001081b3); // add x3,x1,x1

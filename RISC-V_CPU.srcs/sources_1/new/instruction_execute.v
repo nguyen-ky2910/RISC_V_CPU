@@ -31,6 +31,7 @@ module instruction_execute(
     input [31:0] ResultW,
     input [1:0] ForwardA_E, ForwardB_E,
 
+    output reg [2:0] Funct3M,
     output PCSrcE, RegWriteM, MemWriteM, 
     output [1:0]ResultSrcM,
     output [4:0] RD_M,
@@ -90,6 +91,7 @@ module instruction_execute(
 
     always @(posedge clk or negedge rst_n) begin// them reset muc thap de bat dong bo
         if(rst_n == 1'b0) begin
+            Funct3M <= 3'b0;
             RegWriteE_r <= 1'b0;
             MemWriteE_r <= 1'b0;
             ResultSrcE_r <= 2'b00;
@@ -99,6 +101,7 @@ module instruction_execute(
             ResultE_r <= 32'h00000000;
         end
         else begin
+            Funct3M <= Funct3E;
             RegWriteE_r <= RegWriteE;
             MemWriteE_r <= MemWriteE;
             ResultSrcE_r <= ResultSrcE;

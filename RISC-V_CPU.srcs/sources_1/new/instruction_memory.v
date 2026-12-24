@@ -22,7 +22,8 @@
 
 module instruction_memory(
     input clk, rst_n, RegWriteM, MemWriteM, 
-    input [1:0] ResultSrcM, 
+    input [1:0] ResultSrcM,
+    input [2:0] Funct3M,
     input [4:0] RD_M,
     input [31:0] PCPlus4M, WriteDataM, ALU_ResultM,
 
@@ -33,6 +34,7 @@ module instruction_memory(
     );
 
     wire [31:0] ReadDataM;
+    wire AccessOK;
 
     reg RegWriteM_r;
     reg [1:0] ResultSrcM_r;
@@ -40,6 +42,8 @@ module instruction_memory(
     reg [31:0] PCPlus4M_r, ALU_ResultM_r, ReadDataM_r;
 
     data_memory dmem (
+                        .Funct3M(Funct3M),
+                        .AccessOK(AccessOK),
                         .clk(clk),
                         .rst_n(rst_n),
                         .WE(MemWriteM),
@@ -58,7 +62,8 @@ module instruction_memory(
             ReadDataM_r <= 32'h00000000;
         end
         else begin
-            RegWriteM_r <= RegWriteM; 
+            // Suppress invalid loads; ordinary ALU results are not RAM addresses.
+            RegWriteM_r <= RegWriteM && (ResultSrcM != 2'b01 || AccessOK);
             ResultSrcM_r <= ResultSrcM;
             RD_M_r <= RD_M;
             PCPlus4M_r <= PCPlus4M; 

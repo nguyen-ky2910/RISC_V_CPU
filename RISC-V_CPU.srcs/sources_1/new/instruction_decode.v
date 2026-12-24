@@ -64,7 +64,7 @@ module instruction_decode(
 
     // Ignore instruction fields which are immediates instead of source registers.
     assign RS1_D = ((RegWriteD && ImmSrcD == 3'b000) || MemWriteD || BranchD) ? InstrD[19:15] : 5'd0;
-    assign RS2_D = (InstrD[6:0] == 7'b0110011 || MemWriteD || BranchD) ? InstrD[24:20] : 5'd0;
+    assign RS2_D = ((RegWriteD && !ALUSrcD) || MemWriteD || BranchD) ? InstrD[24:20] : 5'd0;
 
     register_file Resgister_File (
                         .clk(clk),

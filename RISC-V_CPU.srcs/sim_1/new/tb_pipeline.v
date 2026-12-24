@@ -59,12 +59,17 @@ module tb_pipeline;
         caoky.Fetch.IM.mem[31] = 32'h00102023; // wrong-path store
         caoky.Fetch.IM.mem[32] = 32'h06300613; // wrong-path register write
         caoky.Fetch.IM.mem[33] = 32'hfff90993; // addi x19,x18,-1
-        caoky.Fetch.IM.mem[34] = 32'h0000006f; // jal x0,0
+        caoky.Fetch.IM.mem[34] = 32'hf8000a13; // addi x20,x0,-128
+        caoky.Fetch.IM.mem[35] = 32'h01400aa3; // sb x20,21(x0)
+        caoky.Fetch.IM.mem[36] = 32'h01500a83; // lb x21,21(x0)
+        caoky.Fetch.IM.mem[37] = 32'h01501b23; // sh x21,22(x0) (stall)
+        caoky.Fetch.IM.mem[38] = 32'h01605b03; // lhu x22,22(x0)
+        caoky.Fetch.IM.mem[39] = 32'h0000006f; // jal x0,0
 
         repeat (2) @(negedge clk);
         rst_n = 1;
-        repeat (56) @(negedge clk);
-        if (stalls !== 3) $fatal(1, "Expected 3 load stalls, got %0d", stalls);
+        repeat (65) @(negedge clk);
+        if (stalls !== 4) $fatal(1, "Expected 4 load stalls, got %0d", stalls);
         if (caoky.Decode.Resgister_File.register[3] !== 24 ||
             caoky.Decode.Resgister_File.register[6] !== 24 ||
             caoky.Memory.dmem.mem[4] !== 24)
@@ -86,6 +91,10 @@ module tb_pipeline;
         if (caoky.Decode.Resgister_File.register[18] !== 124 ||
             caoky.Decode.Resgister_File.register[19] !== 123)
             $fatal(1, "JALR target or link");
+        if (caoky.Decode.Resgister_File.register[21] !== 32'hffffff80 ||
+            caoky.Decode.Resgister_File.register[22] !== 32'h0000ff80 ||
+            caoky.Memory.dmem.mem[5] !== 32'hff808000)
+            $fatal(1, "Subword forwarding, sign extension or lane selection");
         $display("PASS tb_pipeline");
         $finish;
     end

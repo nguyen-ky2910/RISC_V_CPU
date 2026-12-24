@@ -31,7 +31,7 @@ module RISC_V_CPU(
     wire [31:0] PCPlus4W, ALU_ResultW, ReadDataW;
     wire [4:0] RS1_E, RS2_E, RS1_D, RS2_D;
     wire StallF, StallD, FlushD, FlushE;
-    wire [2:0] Funct3E;
+    wire [2:0] Funct3E, Funct3M;
     wire [1:0] ForwardBE, ForwardAE;
     
     instruction_fetch Fetch (
@@ -79,6 +79,7 @@ module RISC_V_CPU(
                     );
 
     instruction_execute Execute (
+                        .Funct3M(Funct3M),
                         .Funct3E(Funct3E),
                         .JalrE(JalrE),
                         .clk(clk), 
@@ -111,6 +112,7 @@ module RISC_V_CPU(
                     );
     
     instruction_memory Memory (
+                        .Funct3M(Funct3M),
                         .clk(clk), 
                         .rst_n(rst_n), 
                         .RegWriteM(RegWriteM), 
