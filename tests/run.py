@@ -1,8 +1,11 @@
 """Run the self-checking testbenches with Icarus Verilog in a temporary directory."""
+from itertools import zip_longest
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+
+from reference import LENGTH, branches, program
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -31,6 +34,26 @@ def simulate(folder):
     return result.stdout
 
 
+def compare(folder, label, words, expected):
+    image = words + ["00000013"] * (256 - len(words))
+    (folder / "memfile.mem").write_text("\n".join(image) + "\n")
+    actual = [line for line in simulate(folder).splitlines() if line.startswith(("W ", "M "))]
+    for index, (want, got) in enumerate(zip_longest(expected, actual)):
+        if want != got:
+            raise AssertionError(f"{label} event {index} expected {want}, got {got}")
+    return len(actual)
+
+
+def check_programs(folder, count=48):
+    compile_test(folder, ROOT / "tests" / "trace_cpu.v")
+    compare(folder, "branches", *branches())
+    print("PASS 18 branch cases")
+    total = 0
+    for seed in range(count):
+        total += compare(folder, f"seed {seed}", *program(seed))
+    print(f"PASS {count * LENGTH} generated instructions, {total} register/store events")
+
+
 def main():
     with tempfile.TemporaryDirectory(prefix="riscv_") as tmp:
         folder = Path(tmp)
@@ -44,6 +67,7 @@ def main():
             if marker not in log.splitlines():
                 raise RuntimeError(f"{bench.name} did not complete\n{log}")
             print(marker)
+        check_programs(folder)
 
 
 if __name__ == "__main__":

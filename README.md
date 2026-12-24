@@ -5,11 +5,19 @@
 [![Tool](https://img.shields.io/badge/Xilinx%20Vivado-2018.3-E01F27.svg)](https://www.amd.com/en/products/software/adaptive-socs-and-fpgas/vivado.html)
 [![Status](https://img.shields.io/badge/status-educational%20RTL-blue.svg)](#project-status)
 
-An educational, synthesizable implementation of a **32-bit pipelined RISC-V processor** written in Verilog. The design separates instruction processing into the classic five pipeline stages—Instruction Fetch, Instruction Decode, Execute, Memory Access, and Write Back—and includes data forwarding for common register dependencies.
+A 32-bit educational RISC-V processor with a five-stage Verilog pipeline, forwarding, load-use stalls, and branch recovery. The integrated design is `RISC_V_CPU.v`. Its ports are `clk` and active-low `rst_n`.
 
-The project is organized as a Xilinx Vivado design and includes a self-contained instruction image, stage-level testbenches, and an end-to-end CPU testbench.
+## Quick check
 
-> **Note:** This repository is intended for learning, RTL experimentation, and simulation. It should not be treated as a production-ready or fully verified implementation of the complete RV32I specification.
+Install Python 3.8+ and Icarus Verilog with `iverilog` and `vvp` available on PATH. From the repository root run
+
+```bash
+python tests/run.py
+```
+
+The runner builds in a temporary directory. It checks the five pipeline stages, the bundled program, and a directed pipeline test. It checks 18 branch cases and compares 48 deterministic programs of 225 instructions each against a sequential Python model. The generated cases mix register operations, immediate operations, and aligned memory accesses. They check register destinations, values, writeback PCs, store addresses, and store data. Branches and jumps are covered by the directed tests.
+
+A successful run prints seven testbench `PASS` lines, a branch result, and a summary for 10,800 generated instructions. A mismatch stops the run and reports the failing case.
 
 ## Architecture
 
@@ -35,45 +43,25 @@ flowchart LR
 
 The primary integration module is `RISC_V_CPU.v`.
 
-## Key Features
+## Instruction scope
 
-- 32-bit RISC-V datapath based on the RV32I instruction formats
-- Five-stage pipeline: IF, ID, EX, MEM, and WB
-- 32 × 32-bit register file with register `x0` hardwired to zero
-- Separate 256 × 32-bit instruction and data memories
-- ALU operations for addition, subtraction, AND, OR, and signed set-less-than
-- Immediate generation for I-, S-, and B-type formats
-- Control paths for register-register ALU, immediate ALU, load, store, branch, and jump instruction classes
-- EX-stage branch decision and target-address calculation
-- Data forwarding from the MEM and WB stages to both EX-stage ALU operands
-- Active-low asynchronous reset for pipeline and state registers
-- Modular and full-CPU Verilog testbenches
+| Group | Instructions |
+|---|---|
+| Register ALU | ADD, SUB, SLL, SLT, SLTU, XOR, SRL, SRA, OR, AND |
+| Immediate ALU | ADDI, SLLI, SLTI, SLTIU, XORI, SRLI, SRAI, ORI, ANDI |
+| Loads | LB, LH, LW, LBU, LHU |
+| Stores | SB, SH, SW |
+| Branches | BEQ, BNE, BLT, BGE, BLTU, BGEU |
+| Jumps | JAL, JALR |
+| Upper immediate | LUI, AUIPC |
 
-## Instruction Scope
+## Pipeline behavior
 
-The current modular datapath contains decoding and control logic for the following instruction groups:
-
-| Group | Examples represented in the RTL | Purpose |
-|---|---|---|
-| Register-register | `ADD`, `SUB`, `AND`, `OR`, `SLT` | Arithmetic and logical operations |
-| Immediate | `ADDI` and ALU-immediate formats | Register-immediate operations |
-| Load | `LW` control path | Read a 32-bit word from data memory |
-| Store | `SW` control path | Write a 32-bit word to data memory |
-| Branch | `BEQ` control path | Conditional PC-relative branch |
-| Jump | `JAL` control path | PC-relative jump and link |
-
-Instruction support is still under development. Before relying on an instruction in a larger system, verify its decode, immediate generation, hazard behavior, and write-back path with a dedicated test.
-
-## Hazard Handling
-
-`hazard_unit.v` resolves common read-after-write dependencies by forwarding:
-
-- The current MEM-stage ALU result to either EX-stage source operand
-- The WB-stage result to either EX-stage source operand
-
-MEM-stage forwarding has priority over WB-stage forwarding.
-
-The present hazard unit does not implement a general pipeline stall mechanism, load-use interlock, or control-hazard flush logic. Programs and future extensions should account for these limitations.
+- The register file bypasses WB data on a simultaneous read and write. Register `x0` always reads zero.
+- `hazard_unit.v` prioritizes the MEM ALU result over WB. A dependent instruction following a load holds the PC and IF/ID for one cycle. `FlushE` inserts a bubble so the consumer can use the loaded value from WB.
+- The EX stage compares forwarded operands. A taken branch or jump redirects the PC and flushes both younger instructions. JAL and JALR save PC + 4. JALR uses forwarded rs1 plus the signed offset and clears bit 0.
+- Instruction and data memories each have 256 words and use byte addresses 0 through 1023. Both reads are combinational. Data writes occur at the rising edge. The data memory is little-endian, initialized to zero, and retained across reset.
+- The model requires naturally aligned memory accesses and word-aligned instruction addresses. Misaligned or out-of-range data accesses suppress the load writeback or store. Invalid fetch addresses return a NOP. The processor has no trap handler.
 
 ## Repository Structure
 
@@ -91,7 +79,7 @@ RISC_V_CPU/
 │   │   ├── control_unit_top.v        # Decoder integration
 │   │   ├── main_decoder.v            # Main control decoder
 │   │   ├── ALU_decoder.v             # ALU control decoder
-│   │   ├── hazard_unit.v             # EX operand forwarding
+│   │   ├── hazard_unit.v             # Forwarding, stalls and flushes
 │   │   ├── register_file.v
 │   │   ├── data_memory.v
 │   │   ├── instruction_memmory.v     # Instruction ROM used by IF
@@ -104,137 +92,40 @@ RISC_V_CPU/
 │   │   └── memfile.mem               # Simulation instruction image
 │   └── sim_1/new/
 │       ├── tb_RISC_V_CPU.v
+│       ├── tb_pipeline.v
 │       ├── tb_instruction_fetch.v
 │       ├── tb_instruction_decode.v
 │       ├── tb_instruction_execute.v
 │       ├── tb_instruction_memory.v
 │       └── tb_instruction_writeback.v
+├── tests/                          # Icarus runner, reference model and trace bench
 └── simulation_tb_RISC_V_CPU_behav.wcfg
 ```
 
 The repository also contains experimental or alternative RTL files. The module hierarchy instantiated by `RISC_V_CPU.v` is the reference implementation documented above.
 
-## Requirements
+## Vivado simulation
 
-- **Xilinx Vivado 2018.3**, as recorded in the project file
-- A simulator capable of compiling Verilog-2001 RTL
-- No RISC-V software toolchain is required for the included test image because instructions are loaded directly from `memfile.mem`
+The project was created in Vivado 2018.3 for `xc7k70tfbv676-1`. Behavioral simulations were also exercised in XSim 2022.2. A newer Vivado release may upgrade the project file when opening it.
 
-The Vivado project is configured for the Xilinx `xc7k70tfbv676-1` device.
+1. Open `RISC-V_CPU.xpr`.
+2. In **Simulation Sources**, select `tb_RISC_V_CPU` as the simulation top.
+3. Choose **Run Simulation → Run Behavioral Simulation**, then **Run All**.
+4. Look for `PASS tb_RISC_V_CPU` at 580 ns. The test checks 32 register writes and two stores. The final state includes `x1 = 0xDEADC000`, `x2 = 0xBEEF0000`, `x31 = 20`, and the value 5 at addresses 0 and 4.
 
-The RTL may be retargeted to another FPGA by changing the project part and supplying the appropriate timing and pin constraints.
+Use `tb_pipeline` for dependency, redirection, and byte-lane tests. It loads a separate program in simulation, checks four load stalls, and finishes at 670 ns. The saved waveform layout uses the hierarchy of `tb_RISC_V_CPU`. Select a fresh waveform when changing the simulation top.
 
-## Running the Full-CPU Simulation
+The five `tb_instruction_*` benches cover IF, ID, EX, MEM, and WB individually. Testbenches use SystemVerilog system tasks. The design sources remain Verilog.
 
-### 1. Clone the repository
+## Loading a different program
 
-```bash
-git clone https://github.com/nguyen-ky2910/RISC_V_CPU.git
-cd RISC_V_CPU
-```
+`RISC-V_CPU.srcs/sources_1/new/instruction_memmory.v` reads `memfile.mem` with `$readmemh`. Each eight-digit hexadecimal word represents one instruction. The address directive `@ff` selects the last **word** of the ROM. Unused locations are initialized to NOP. The example counts down from 3, takes a forward JAL, then finishes in a `jal x0,0` loop.
 
-### 2. Open the project
+The integrated testbench checks the bundled image. If you change that image, update its expected write sequence or use a separate testbench. The test runner never writes to the project ROM file.
 
-Start Xilinx Vivado 2018.3 and open:
+## Project status
 
-```text
-RISC-V_CPU.xpr
-```
-
-### 3. Select the simulation top
-
-In **Simulation Sources**, set the following module as the simulation top:
-
-```text
-tb_RISC_V_CPU
-```
-
-### 4. Run the simulation
-
-Select:
-
-```text
-Run Simulation → Run Behavioral Simulation
-```
-
-Run the simulation for at least `220 ns`, or select **Run All**.
-
-### 5. Inspect the waveforms
-
-Useful signals to inspect include:
-
-- Program counter
-- Fetched instruction
-- Pipeline control signals
-- ALU operands and result
-- Branch target and branch decision
-- Data-memory interface
-- Forwarding selectors
-- Register write-back address and data
-
-The full-CPU testbench generates a 10 ns clock period, holds the active-low reset for 20 ns, and then runs the processor for 200 ns.
-
-## Running Stage-Level Tests
-
-The `sim_1/new` directory contains focused testbenches for the five major pipeline stages.
-
-To run an individual testbench:
-
-1. Locate the desired testbench under **Simulation Sources**.
-2. Right-click the testbench.
-3. Select **Set as Top**.
-4. Launch **Behavioral Simulation**.
-5. Compare the generated outputs with the stimulus and expected behavior defined in the testbench.
-
-Available stage-level testbenches include:
-
-| Testbench | Tested component |
-|---|---|
-| `tb_instruction_fetch.v` | Instruction Fetch stage |
-| `tb_instruction_decode.v` | Instruction Decode stage |
-| `tb_instruction_execute.v` | Execute stage |
-| `tb_instruction_memory.v` | Memory stage |
-| `tb_instruction_writeback.v` | Write Back stage |
-| `tb_RISC_V_CPU.v` | Integrated five-stage processor |
-
-## Loading a Different Program
-
-Instruction memory is initialized using:
-
-```verilog
-$readmemh("memfile.mem", mem);
-```
-
-To test another program, replace the contents of:
-
-```text
-RISC-V_CPU.srcs/sources_1/new/memfile.mem
-```
-
-Each line should contain one 32-bit instruction represented as an eight-digit hexadecimal value:
-
-```text
-00500093
-00700113
-002081B3
-```
-
-Keep `memfile.mem` in the Vivado simulation sources so that the simulator can locate it at runtime.
-
-## Project Status
-
-This processor is an educational work in progress.
-
-Potential future improvements include:
-
-- Completing and verifying the intended RV32I instruction subset
-- Adding load-use hazard detection and pipeline stalling
-- Flushing younger instructions after taken branches and jumps
-- Expanding self-checking instruction and integration tests
-- Adding synthesis and timing reports
-- Reporting FPGA resource utilization
-- Adding board-specific timing and pin constraints
-- Testing the design on physical FPGA hardware
+This project implements the instruction subset above. System instructions, exceptions, interrupts, CSRs and the M extension are outside its scope. The top exposes only clock and reset, so a board implementation needs observable outputs and board-specific constraints. Behavioral test results do not establish FPGA timing or full ISA compliance.
 
 ## Contributing
 
