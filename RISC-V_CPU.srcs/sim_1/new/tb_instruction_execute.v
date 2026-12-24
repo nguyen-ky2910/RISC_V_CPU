@@ -28,6 +28,7 @@ module tb_instruction_execute;
     reg [1:0] ResultSrcE, ForwardA_E, ForwardB_E;
     reg [31:0] ResultW;
     reg [3:0] ALUControlE;
+    reg [2:0] Funct3E;
     reg [31:0] RD1_E, RD2_E, Imm_Ext_E;
     reg [4:0] RD_E;
     reg [31:0] PCE, PCPlus4E;
@@ -42,6 +43,7 @@ module tb_instruction_execute;
     instruction_execute caoky (
         .clk(clk), 
         .rst_n(rst_n), 
+        .Funct3E(Funct3E),
         .JumpE(JumpE), 
         .RegWriteE(RegWriteE), 
         .ALUSrcE(ALUSrcE), 
@@ -93,6 +95,7 @@ module tb_instruction_execute;
 
     initial begin
         rst_n = 0;
+        Funct3E = 0;
         JumpE = 0; RegWriteE = 0; ALUSrcE = 0; MemWriteE = 0;
         ResultSrcE = 0; BranchE = 0; ALUControlE = 0;
         RD1_E = 0; RD2_E = 0; Imm_Ext_E = 0; RD_E = 0;
@@ -130,6 +133,13 @@ module tb_instruction_execute;
         RD1_E = 50; RD2_E = 50; PCE = 200; Imm_Ext_E = 8;
         #1;
         if (PCSrcE !== 1 || PCTargetE !== 208) $fatal(1, "BEQ");
+        RD1_E = -1; RD2_E = 1;
+        #1; if (PCSrcE !== 0) $fatal(1, "BEQ unequal");
+        Funct3E = 1; #1; if (PCSrcE !== 1) $fatal(1, "BNE");
+        Funct3E = 4; #1; if (PCSrcE !== 1) $fatal(1, "BLT");
+        Funct3E = 5; #1; if (PCSrcE !== 0) $fatal(1, "BGE");
+        Funct3E = 6; #1; if (PCSrcE !== 0) $fatal(1, "BLTU");
+        Funct3E = 7; #1; if (PCSrcE !== 1) $fatal(1, "BGEU");
         BranchE = 0; JumpE = 1; RD2_E = 51;
         #1;
         if (PCSrcE !== 1) $fatal(1, "Jump");

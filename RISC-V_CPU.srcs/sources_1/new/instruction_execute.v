@@ -24,6 +24,7 @@ module instruction_execute(
     input clk, rst_n, RegWriteE, ALUSrcE, MemWriteE, JumpE, BranchE,
     input [1:0] ResultSrcE,
     input [3:0] ALUControlE,
+    input [2:0] Funct3E,
     input [31:0] RD1_E, RD2_E, Imm_Ext_E,
     input [4:0] RD_E,
     input [31:0] PCE, PCPlus4E,
@@ -106,7 +107,20 @@ module instruction_execute(
         end
     end
 
-    assign PCSrcE = JumpE | (ZeroE & BranchE);
+    // Compare the forwarded operands; signed and unsigned branches differ.
+    reg TakeBranch;
+    always @(*) begin
+        case (Funct3E)
+            3'b000: TakeBranch = ZeroE; // BEQ
+            3'b001: TakeBranch = !ZeroE; // BNE
+            3'b100: TakeBranch = $signed(Src_A) <  $signed(Src_B_interim);
+            3'b101: TakeBranch = $signed(Src_A) >= $signed(Src_B_interim);
+            3'b110: TakeBranch = Src_A <  Src_B_interim;
+            3'b111: TakeBranch = Src_A >= Src_B_interim;
+            default: TakeBranch = 1'b0;
+        endcase
+    end
+    assign PCSrcE = JumpE || (BranchE && TakeBranch);
     assign RegWriteM  = RegWriteE_r;   
     assign MemWriteM  = MemWriteE_r;   
     assign ResultSrcM = ResultSrcE_r;  

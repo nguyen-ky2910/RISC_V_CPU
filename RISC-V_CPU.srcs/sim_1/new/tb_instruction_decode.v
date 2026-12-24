@@ -122,6 +122,9 @@ module tb_instruction_decode;
         if (ALUControlE !== 0 || ALUSrcE !== 1 || MemWriteE !== 1 ||
             RegWriteE !== 0 || Imm_Ext_E !== -32'd4)
             $fatal(1, "SW must add base and offset");
+        decode(32'hffdff0ef); // jal x1,-4
+        if (JumpE !== 1 || ResultSrcE !== 2'b10 || Imm_Ext_E !== -32'd4)
+            $fatal(1, "JAL negative offset");
         // The WB value must be visible to both ports on this same edge.
         RegWriteW = 1; RDW = 1; ResultW = 32'd42;
         decode(32'h001081b3); // add x3,x1,x1

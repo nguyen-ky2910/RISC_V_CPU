@@ -21,7 +21,7 @@
 
 
 module instruction_fetch(
-    input PCSrcE, rst_n, clk, StallF, StallD,
+    input PCSrcE, rst_n, clk, StallF, StallD, FlushD,
     input [31:0]PCTargetE,
     output [31:0] InstrD, PCD, PCPlus4D
     );
@@ -41,6 +41,11 @@ module instruction_fetch(
             InstrF_reg <= 32'h00000000;
             PCF_reg <= 32'h00000000;
             PCPlus4F_reg <= 32'h00000000;
+        end
+        else if (FlushD) begin
+            InstrF_reg   <= 32'h00000013; // addi x0,x0,0
+            PCF_reg      <= 32'b0;
+            PCPlus4F_reg <= 32'b0;
         end
         else if (!StallD) begin
             InstrF_reg <= InstrF;

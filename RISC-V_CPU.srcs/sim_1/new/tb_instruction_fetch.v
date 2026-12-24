@@ -28,6 +28,7 @@ module tb_instruction_fetch(
     wire [31:0] InstrD, PCD, PCPlus4D;
     
     instruction_fetch caoky(
+        .FlushD(PCSrcE),
         .StallF(stall),
         .StallD(stall),
         .clk(clk), 
@@ -65,7 +66,9 @@ module tb_instruction_fetch(
         stall = 0;
         check_fetch(8);
         PCSrcE = 1;
-        check_fetch(12);
+        @(negedge clk);
+        if (InstrD !== 32'h00000013 || PCPlus4D !== 0)
+            $fatal(1, "Wrong-path instruction after flush");
         PCSrcE = 0;
         check_fetch(32);
         check_fetch(36);

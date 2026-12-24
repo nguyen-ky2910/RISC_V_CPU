@@ -30,10 +30,12 @@ module RISC_V_CPU(
     wire [31:0] PCTargetE, InstrD, PCD, PCPlus4D, ResultW, RD1_E, RD2_E, Imm_Ext_E, PCE, PCPlus4E, PCPlus4M, WriteDataM, ALU_ResultM;
     wire [31:0] PCPlus4W, ALU_ResultW, ReadDataW;
     wire [4:0] RS1_E, RS2_E, RS1_D, RS2_D;
-    wire StallF, StallD, FlushE;
+    wire StallF, StallD, FlushD, FlushE;
+    wire [2:0] Funct3E;
     wire [1:0] ForwardBE, ForwardAE;
     
     instruction_fetch Fetch (
+                        .FlushD(FlushD),
                         .StallF(StallF),
                         .StallD(StallD),
                         .clk(clk), 
@@ -46,6 +48,7 @@ module RISC_V_CPU(
                     );
 
     instruction_decode Decode (
+                        .Funct3E(Funct3E),
                         .FlushE(FlushE),
                         .RS1_D(RS1_D),
                         .RS2_D(RS2_D),
@@ -75,6 +78,7 @@ module RISC_V_CPU(
                     );
 
     instruction_execute Execute (
+                        .Funct3E(Funct3E),
                         .clk(clk), 
                         .rst_n(rst_n), 
                         .RegWriteE(RegWriteE), 
@@ -131,6 +135,8 @@ module RISC_V_CPU(
                     );
 
     hazard_unit Hazard_Unit (
+                        .PCSrcE(PCSrcE),
+                        .FlushD(FlushD),
                         .Rs1_D(RS1_D),
                         .Rs2_D(RS2_D),
                         .RD_E(RD_E),
