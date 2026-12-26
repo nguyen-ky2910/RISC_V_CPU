@@ -43,6 +43,8 @@ module tb_traps;
                 if ({Trap, TrapCause, TrapPC, TrapValue} !== {1'b1, cause, pc, value})
                     $fatal(1, "Case %0d trap=%b cause=%0d PC=%h value=%h",
                            checks, Trap, TrapCause, TrapPC, TrapValue);
+                if ({caoky.StallF, caoky.StallD, caoky.FlushD, caoky.FlushE} !== 4'b1011)
+                    $fatal(1, "The fault must freeze fetch and discard both younger slots");
                 if ({TraceRegWrite, TraceMemWrite} !== 0)
                     $fatal(1, "Side effect after trap");
                 @(negedge clk);

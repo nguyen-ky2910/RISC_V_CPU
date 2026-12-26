@@ -4,18 +4,42 @@
 module tb_pipeline;
     reg clk, rst_n;
     integer i, stalls;
+    reg CheckHold, CheckFlush;
+    reg [31:0] HeldPC, HeldInstruction;
     RISC_V_CPU caoky(.clk(clk), .rst_n(rst_n));
 
     initial clk = 0;
     always #5 clk = ~clk;
 
     always @(posedge clk) begin
-        if (rst_n && caoky.JalrE && caoky.PCTargetE !== 32'd132)
+        if (rst_n && caoky.JalrE &&
+            caoky.PCTargetE !== (caoky.PCE == 120 ? 32'd132 : 32'd32))
             $fatal(1, "JALR must use forwarded rs1 and clear bit 0");
         if (!rst_n)
             stalls <= 0;
         else if (caoky.StallF)
             stalls <= stalls + 1;
+    end
+
+    // Check the next cycle, after all nonblocking assignments have settled.
+    always @(posedge clk) begin
+        if (rst_n && caoky.Trap !== 0) $fatal(1, "Unexpected trap");
+        CheckHold <= rst_n && caoky.StallD;
+        CheckFlush <= rst_n && caoky.FlushD;
+        HeldPC <= caoky.PCD;
+        HeldInstruction <= caoky.InstrD;
+    end
+
+    always @(negedge clk) begin
+        if (rst_n && CheckHold &&
+            {caoky.PCD, caoky.InstrD} !== {HeldPC, HeldInstruction})
+            $fatal(1, "Load stall lost the dependent instruction");
+        if (rst_n && CheckFlush && caoky.ValidD !== 0)
+            $fatal(1, "Redirect retained a younger instruction");
+        if (rst_n && (CheckHold || CheckFlush) &&
+            {caoky.RegWriteE, caoky.MemWriteE, caoky.JumpE,
+             caoky.BranchE, caoky.DecodeFaultE} !== 0)
+            $fatal(1, "Pipeline bubble produced a side effect");
     end
 
     initial begin
@@ -96,6 +120,41 @@ module tb_pipeline;
             caoky.Decode.Register_File.register[22] !== 32'h0000ff80 ||
             caoky.Memory.dmem.mem[5] !== 32'hff808000)
             $fatal(1, "Subword forwarding, sign extension or lane selection");
+        // Assert reset between edges while a store waits in MEM. Neither
+        // that store nor an older register write may leak through reset.
+        rst_n = 0;
+        caoky.Fetch.IM.mem[0] = 32'h00700093; // addi x1,x0,7
+        caoky.Fetch.IM.mem[1] = 32'h00102023; // sw x1,0(x0)
+        @(negedge clk);
+        rst_n = 1;
+        repeat (4) @(negedge clk);
+        if (caoky.TraceMemWrite !== 1 || caoky.TraceRegWrite !== 1)
+            $fatal(1, "Reset test did not reach simultaneous WB and MEM");
+        #2 rst_n = 0;
+        #1;
+        if ({caoky.TraceMemWrite, caoky.TraceRegWrite, caoky.ValidD} !== 0)
+            $fatal(1, "Asynchronous reset did not cancel pending writes");
+        @(negedge clk);
+        if (caoky.Memory.dmem.mem[0] !== 0 || caoky.Memory.dmem.mem[1] !== 12)
+            $fatal(1, "Reset allowed a store or erased existing RAM data");
+
+        // The load result feeds a taken branch and a JALR base. Both must
+        // stall exactly once. An illegal wrong-path instruction must vanish.
+        caoky.Fetch.IM.mem[0]  = 32'h00402083; // lw x1,4(x0) = 12
+        caoky.Fetch.IM.mem[1]  = 32'h00009663; // bne x1,x0,+12
+        caoky.Fetch.IM.mem[2]  = 32'hffffffff;
+        caoky.Fetch.IM.mem[3]  = 32'h00102023;
+        caoky.Fetch.IM.mem[4]  = 32'h00402103; // lw x2,4(x0) = 12
+        caoky.Fetch.IM.mem[5]  = 32'h015101e7; // jalr x3,21(x2) -> 32
+        caoky.Fetch.IM.mem[6]  = 32'hffffffff;
+        caoky.Fetch.IM.mem[7]  = 32'h00102023;
+        caoky.Fetch.IM.mem[8]  = 32'h00118213; // addi x4,x3,1
+        caoky.Fetch.IM.mem[9]  = 32'h0000006f; // jal x0,0
+        rst_n = 1;
+        repeat (23) @(negedge clk);
+        if (stalls !== 2 || caoky.Memory.dmem.mem[0] !== 0 ||
+            caoky.Decode.Register_File.register[4] !== 25)
+            $fatal(1, "Load-dependent branch or JALR");
         $display("PASS tb_pipeline");
         $finish;
     end

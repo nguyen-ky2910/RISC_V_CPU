@@ -49,8 +49,8 @@ module RISC_V_CPU(
     instruction_fetch Fetch (
         .ValidD(ValidD),
         .FetchFaultD(FetchFaultD),
-        .FlushD(FlushD || Stop),
-        .StallF(StallF || Stop),
+        .FlushD(FlushD),
+        .StallF(StallF),
         .StallD(StallD),
         .clk(clk),
         .rst_n(rst_n),
@@ -69,7 +69,7 @@ module RISC_V_CPU(
         .DecodeValueE(DecodeValueE),
         .Funct3E(Funct3E),
         .JalrE(JalrE),
-        .FlushE(FlushE || Stop),
+        .FlushE(FlushE),
         .RS1_D(RS1_D),
         .RS2_D(RS2_D),
         .clk(clk),
@@ -181,6 +181,7 @@ module RISC_V_CPU(
     );
 
     hazard_unit Hazard_Unit (
+        .Stop(Stop),
         .PCSrcE(PCSrcE),
         .FlushD(FlushD),
         .Rs1_D(RS1_D),
