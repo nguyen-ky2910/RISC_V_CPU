@@ -20,7 +20,15 @@
 //////////////////////////////////////////////////////////////////////////////////
 
 module RISC_V_CPU(
-    input clk, rst_n
+    input clk, rst_n,
+
+    // Sample each channel on a rising edge when its write enable is high.
+    output TraceRegWrite,
+    output [31:0] TracePC, TraceResult,
+    output [4:0] TraceRD,
+    output TraceMemWrite,
+    output [31:0] TraceAddress, TraceData,
+    output [1:0] TraceSize
 );
  
     wire JalrE, PCSrcE, RegWriteW, RegWriteE, ALUSrcE, MemWriteE, JumpE, BranchE, RegWriteM, MemWriteM;
@@ -34,6 +42,19 @@ module RISC_V_CPU(
     wire [2:0] Funct3E, Funct3M;
     wire [1:0] ForwardBE, ForwardAE;
     
+    // A write to x0 has no architectural effect. The PC belongs to the
+    // instruction at WB, even when a branch has already redirected fetch.
+    assign TraceRegWrite = rst_n && RegWriteW && (RDW != 0);
+    assign TracePC = PCPlus4W - 32'd4;
+    assign TraceRD = RDW;
+    assign TraceResult = ResultW;
+
+    // The store channel reports the unshifted source and byte address.
+    // TraceSize encodes byte, halfword and word as 0, 1 and 2.
+    assign TraceAddress = ALU_ResultM;
+    assign TraceData = WriteDataM;
+    assign TraceSize = Funct3M[1:0];
+
     instruction_fetch Fetch (
                         .FlushD(FlushD),
                         .StallF(StallF),
@@ -112,6 +133,7 @@ module RISC_V_CPU(
                     );
     
     instruction_memory Memory (
+                        .StoreValidM(TraceMemWrite),
                         .Funct3M(Funct3M),
                         .clk(clk), 
                         .rst_n(rst_n), 

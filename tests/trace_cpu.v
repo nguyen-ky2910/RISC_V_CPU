@@ -3,7 +3,18 @@
 // Machine-readable retirement trace for tests/run.py. WB is older than MEM.
 module trace_cpu;
     reg clk, rst_n;
-    RISC_V_CPU caoky(.clk(clk), .rst_n(rst_n));
+    wire TraceRegWrite, TraceMemWrite;
+    wire [4:0] TraceRD;
+    wire [31:0] TracePC, TraceResult, TraceAddress, TraceData;
+    wire [1:0] TraceSize;
+
+    RISC_V_CPU caoky(
+        .clk(clk), .rst_n(rst_n),
+        .TraceRegWrite(TraceRegWrite), .TraceRD(TraceRD),
+        .TracePC(TracePC), .TraceResult(TraceResult),
+        .TraceMemWrite(TraceMemWrite), .TraceAddress(TraceAddress),
+        .TraceData(TraceData), .TraceSize(TraceSize)
+    );
     initial clk = 0;
     always #5 clk = ~clk;
 
@@ -18,10 +29,10 @@ module trace_cpu;
 
     always @(posedge clk) begin
         if (rst_n) begin
-            if (caoky.RegWriteW && caoky.RDW != 0)
-                $display("W %0d %08h %08h", caoky.RDW, caoky.ResultW, caoky.PCPlus4W - 4);
-            if (caoky.MemWriteM)
-                $display("M %08h %08h", caoky.ALU_ResultM, caoky.WriteDataM);
+            if (TraceRegWrite)
+                $display("W %0d %08h %08h", TraceRD, TraceResult, TracePC);
+            if (TraceMemWrite)
+                $display("M %08h %08h %0d", TraceAddress, TraceData, TraceSize);
         end
     end
 endmodule

@@ -27,7 +27,7 @@ module instruction_memory(
     input [4:0] RD_M,
     input [31:0] PCPlus4M, WriteDataM, ALU_ResultM,
 
-    output RegWriteW, 
+    output RegWriteW, StoreValidM,
     output [1:0] ResultSrcW,
     output [4:0] RD_W,
     output [31:0] PCPlus4W, ALU_ResultW, ReadDataW
@@ -40,6 +40,9 @@ module instruction_memory(
     reg [1:0] ResultSrcM_r;
     reg [4:0] RD_M_r;
     reg [31:0] PCPlus4M_r, ALU_ResultM_r, ReadDataM_r;
+
+    // Use the same access check as the RAM, including size and alignment.
+    assign StoreValidM = MemWriteM && AccessOK;
 
     data_memory dmem (
                         .Funct3M(Funct3M),

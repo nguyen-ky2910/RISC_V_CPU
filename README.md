@@ -5,7 +5,7 @@
 [![Tool](https://img.shields.io/badge/Xilinx%20Vivado-2018.3-E01F27.svg)](https://www.amd.com/en/products/software/adaptive-socs-and-fpgas/vivado.html)
 [![Status](https://img.shields.io/badge/status-educational%20RTL-blue.svg)](#project-status)
 
-A 32-bit educational RISC-V processor with a five-stage Verilog pipeline, forwarding, load-use stalls, and branch recovery. The integrated design is `RISC_V_CPU.v`. Its ports are `clk` and active-low `rst_n`.
+A 32-bit educational RISC-V processor with a five-stage Verilog pipeline, forwarding, load-use stalls, and branch recovery. The integrated design is `RISC_V_CPU.v`. Its inputs are `clk` and active-low `rst_n`. Two independent output channels expose accepted register and memory writes for simulation and hardware debugging.
 
 ## Quick check
 
@@ -125,7 +125,7 @@ The integrated testbench checks the bundled image. If you change that image, upd
 
 ## Project status
 
-This project implements the instruction subset above. System instructions, exceptions, interrupts, CSRs and the M extension are outside its scope. The top exposes only clock and reset, so a board implementation needs observable outputs and board-specific constraints. Behavioral test results do not establish FPGA timing or full ISA compliance.
+This project implements the instruction subset above. System instructions, exceptions, interrupts, CSRs and the M extension are outside its scope. A board implementation needs a wrapper for the trace outputs and board-specific constraints. Behavioral test results do not establish FPGA timing or full ISA compliance.
 
 ## Contributing
 

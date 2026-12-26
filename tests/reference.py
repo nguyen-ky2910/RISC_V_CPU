@@ -61,7 +61,7 @@ def program(seed):
             else:
                 word = ((address >> 5) << 25) | (rs2 << 20) | (f << 12) | ((address & 31) << 7) | 0x23
                 memory[region] = regs[rs2].to_bytes(4, "little")[:size]
-                events.append(f"M {address:08x} {regs[rs2]:08x}")
+                events.append(f"M {address:08x} {regs[rs2]:08x} {f}")
 
         if kind != "store" and rd != 0:
             regs[rd] = value
