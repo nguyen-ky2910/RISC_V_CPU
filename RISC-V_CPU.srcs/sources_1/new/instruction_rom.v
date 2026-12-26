@@ -4,7 +4,7 @@
 // ReadEnable low preserves the decoded instruction during a load stall.
 module instruction_rom(
     input clk, ReadEnable,
-    input [31:0] A,
+    input [7:0] A,
     output reg [31:0] RD
 );
     (* rom_style = "block" *) reg [31:0] mem [0:255];
@@ -18,6 +18,6 @@ module instruction_rom(
     // Reset and flush affect the valid bit outside the block RAM.
     always @(posedge clk) begin
         if (ReadEnable)
-            RD <= mem[A[9:2]];
+            RD <= mem[A];
     end
 endmodule

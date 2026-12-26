@@ -13,6 +13,9 @@ module RISC_V_CPU(
     output [1:0] TraceSize
 );
 
+    wire ValidD, FetchFaultD, DecodeFaultE;
+    wire [3:0] DecodeCauseE;
+    wire [31:0] DecodeValueE;
     wire JalrE, PCSrcE, RegWriteW, RegWriteE, ALUSrcE, MemWriteE, JumpE, BranchE, RegWriteM, MemWriteM;
     wire [1:0] ResultSrcE, ResultSrcM, ResultSrcW;
     wire [3:0] ALUControlE;
@@ -38,6 +41,8 @@ module RISC_V_CPU(
     assign TraceSize = Funct3M[1:0];
 
     instruction_fetch Fetch (
+        .ValidD(ValidD),
+        .FetchFaultD(FetchFaultD),
         .FlushD(FlushD),
         .StallF(StallF),
         .StallD(StallD),
@@ -51,6 +56,11 @@ module RISC_V_CPU(
     );
 
     instruction_decode Decode (
+        .ValidD(ValidD),
+        .FetchFaultD(FetchFaultD),
+        .DecodeFaultE(DecodeFaultE),
+        .DecodeCauseE(DecodeCauseE),
+        .DecodeValueE(DecodeValueE),
         .Funct3E(Funct3E),
         .JalrE(JalrE),
         .FlushE(FlushE),

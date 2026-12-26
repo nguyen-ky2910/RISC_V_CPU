@@ -2,7 +2,7 @@
 
 // Reassemble each immediate format, including the implicit low bit of branch targets.
 module extend (
-    input [31:0] In,
+    input [31:7] In,
     input [2:0] ImmSrc,
     output reg [31:0] Imm_Ext
 );

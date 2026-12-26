@@ -2,11 +2,14 @@
 
 // Read operands and capture the decoded instruction at the ID/EX boundary.
 module instruction_decode(
-    input           clk, rst_n, RegWriteW, FlushE,
+    input           clk, rst_n, RegWriteW, FlushE, ValidD, FetchFaultD,
     input [4:0]     RDW,
     input [31:0]    InstrD, PCD, PCPlus4D, ResultW,
 
-    output RegWriteE,ALUSrcE,MemWriteE,BranchE, JumpE,
+    output RegWriteE, ALUSrcE, MemWriteE, BranchE, JumpE,
+    output reg DecodeFaultE,
+    output reg [3:0] DecodeCauseE,
+    output reg [31:0] DecodeValueE,
     output [1:0]    ResultSrcE,
     output [3:0]    ALUControlE,
     output reg [2:0] Funct3E,
@@ -15,20 +18,24 @@ module instruction_decode(
     output [4:0]    RS1_D, RS2_D, RS1_E, RS2_E, RD_E,
     output [31:0]   PCE, PCPlus4E
 );
-    wire            RegWriteD,ALUSrcD,MemWriteD,BranchD, JumpD, JalrD;
+    wire RegWriteD, ALUSrcD, MemWriteD, BranchD, JumpD, JalrD;
+    wire ValidEncoding;
+    wire EcallD = (InstrD == 32'h00000073);
+    wire EbreakD = (InstrD == 32'h00100073);
     wire [2:0]      ImmSrcD;
     wire [1:0]      ResultSrcD;
     wire [3:0]      ALUControlD;
     wire [31:0]     RD1_D, RD2_D, Imm_Ext_D;
 
-    reg             RegWriteD_r,ALUSrcD_r,MemWriteD_r,BranchD_r, JumpD_r;
+    reg RegWriteD_r, ALUSrcD_r, MemWriteD_r, BranchD_r, JumpD_r;
     reg [1:0]       ResultSrcD_r;
     reg [3:0]       ALUControlD_r;
     reg [31:0]      RD1_D_r, RD2_D_r, Imm_Ext_D_r;
     reg [4:0]       RD_D_r, RS1_D_r, RS2_D_r;
     reg [31:0]      PCD_r, PCPlus4D_r;
 
-    control_unit_top  Control (
+    control_unit_top Control (
+        .ValidEncoding(ValidEncoding),
         .Op(InstrD[6:0]),
         .RegWrite(RegWriteD),
         .ImmSrc(ImmSrcD),
@@ -59,11 +66,28 @@ module instruction_decode(
         .RD2(RD2_D)
     );
 
-    extend    extension (
-        .In(InstrD[31:0]),
+    extend extension (
+        .In(InstrD[31:7]),
         .Imm_Ext(Imm_Ext_D),
         .ImmSrc(ImmSrcD)
     );
+
+    // ECALL and EBREAK require exact 32-bit encodings. Any other
+    // unsupported instruction reports its original bits for diagnosis.
+    localparam [3:0] FETCH_ACCESS = 1, ILLEGAL = 2, BREAKPOINT = 3, ECALL = 11;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            DecodeFaultE <= 1'b0;
+            DecodeCauseE <= 4'b0;
+            DecodeValueE <= 32'b0;
+        end else begin
+            DecodeFaultE <= ValidD && !FlushE && (FetchFaultD || !ValidEncoding);
+            DecodeCauseE <= FetchFaultD ? FETCH_ACCESS :
+                            EbreakD ? BREAKPOINT : EcallD ? ECALL : ILLEGAL;
+            DecodeValueE <= FetchFaultD ? PCD :
+                            (EbreakD || EcallD) ? 32'b0 : InstrD;
+        end
+    end
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -85,7 +109,7 @@ module instruction_decode(
             RS1_D_r         <= 5'h00;
             RS2_D_r         <= 5'h00;
         end
-        else if (FlushE) begin
+        else if (FlushE || !ValidD) begin
             // Bubble: disable all effects and clear the dependency tags.
             RegWriteD_r  <= 1'b0;
             MemWriteD_r  <= 1'b0;
@@ -99,7 +123,8 @@ module instruction_decode(
             RS2_D_r      <= 5'b0;
         end
         else begin
-            RegWriteD_r     <= RegWriteD;
+            // A failed fetch carries a placeholder NOP and the failing PC.
+            RegWriteD_r     <= RegWriteD && !FetchFaultD;
             ALUSrcD_r       <= ALUSrcD;
             MemWriteD_r     <= MemWriteD;
             ResultSrcD_r    <= ResultSrcD;

@@ -21,8 +21,17 @@ module tb_instruction_decode;
     wire [4:0] RS1_E, RS2_E, RD_E;
     wire [31:0] PCE, PCPlus4E;
 
+    reg FlushE, ValidD, FetchFaultD;
+    wire DecodeFaultE;
+    wire [3:0] DecodeCauseE;
+    wire [31:0] DecodeValueE;
     instruction_decode caoky (
-        .FlushE(1'b0),
+        .ValidD(ValidD),
+        .FetchFaultD(FetchFaultD),
+        .DecodeFaultE(DecodeFaultE),
+        .DecodeCauseE(DecodeCauseE),
+        .DecodeValueE(DecodeValueE),
+        .FlushE(FlushE),
         .clk(clk),
         .rst_n(rst_n),
         .RegWriteW(RegWriteW),
@@ -64,6 +73,7 @@ module tb_instruction_decode;
 
     initial begin
         rst_n = 0;
+        ValidD = 1; FlushE = 0; FetchFaultD = 0;
         RegWriteW = 0;
         RDW = 0;
         ResultW = 0;
@@ -107,6 +117,31 @@ module tb_instruction_decode;
         if (RegWriteE !== 0) $fatal(1, "Unsupported MUL decoded as ADD");
         decode(32'h0020b023); // Invalid RV32 store size
         if (MemWriteE !== 0) $fatal(1, "Invalid store");
+        if (!DecodeFaultE || DecodeCauseE !== 2 || DecodeValueE !== InstrD)
+            $fatal(1, "Illegal store was not reported");
+        decode(32'h0ff0000f); // fence iorw,iorw
+        if ({DecodeFaultE, RegWriteE, MemWriteE, JumpE, BranchE} !== 0)
+            $fatal(1, "FENCE must have no side effects");
+        decode(32'h00000073);
+        if (DecodeFaultE !== 1 || DecodeCauseE !== 11) $fatal(1, "ECALL");
+        decode(32'h00100073);
+        if (DecodeFaultE !== 1 || DecodeCauseE !== 3) $fatal(1, "EBREAK");
+        decode(32'h001000f3);
+        if (DecodeFaultE !== 1 || DecodeCauseE !== 2) $fatal(1, "Reserved SYSTEM");
+        FlushE = 1;
+        decode(32'hffffffff);
+        if (DecodeFaultE !== 0) $fatal(1, "Flushed instruction caused a fault");
+        FlushE = 0;
+        ValidD = 0;
+        decode(32'h00000000);
+        if (DecodeFaultE !== 0) $fatal(1, "Empty pipeline slot caused a fault");
+        ValidD = 1;
+        FetchFaultD = 1;
+        decode(32'h00000013);
+        if (DecodeFaultE !== 1 || DecodeCauseE !== 1 || DecodeValueE !== PCE)
+            $fatal(1, "Fetch fault metadata");
+        FetchFaultD = 0;
+
         // The WB value must be visible to both ports on this same edge.
         RegWriteW = 1; RDW = 1; ResultW = 32'd42;
         decode(32'h001081b3); // add x3,x1,x1

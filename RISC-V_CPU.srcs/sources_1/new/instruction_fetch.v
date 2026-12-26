@@ -20,7 +20,7 @@ module instruction_fetch(
     instruction_rom IM(
         .clk(clk),
         .ReadEnable(AcceptF && AddressOK),
-        .A(PCF),
+        .A(PCF[9:2]),
         .RD(InstrF)
     );
 
