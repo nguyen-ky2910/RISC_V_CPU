@@ -8,3 +8,4 @@
 *.log
 .Xil/
 __pycache__/
+/reports/

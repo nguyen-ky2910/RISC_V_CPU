@@ -1,131 +1,122 @@
-# 32-bit Pipelined RISC-V CPU
+# Five-stage RISC-V CPU
 
-[![HDL](https://img.shields.io/badge/HDL-Verilog-1f425f.svg)](https://en.wikipedia.org/wiki/Verilog)
-[![ISA](https://img.shields.io/badge/ISA-RISC--V%20RV32I-283272.svg)](https://riscv.org/)
-[![Tool](https://img.shields.io/badge/Xilinx%20Vivado-2018.3-E01F27.svg)](https://www.amd.com/en/products/software/adaptive-socs-and-fpgas/vivado.html)
-[![Status](https://img.shields.io/badge/status-educational%20RTL-blue.svg)](#project-status)
+A 32-bit in-order Verilog processor with a five-stage pipeline, forwarding, load-use interlocks and two synchronous block memories. The integrated top is `RISC_V_CPU`. It runs the supplied program starting at address zero.
 
-A 32-bit educational RISC-V processor with a five-stage Verilog pipeline, forwarding, load-use stalls, and branch recovery. The integrated design is `RISC_V_CPU.v`. Its inputs are `clk` and active-low `rst_n`. Two independent output channels expose accepted register and memory writes for simulation and hardware debugging.
+## Run the tests
 
-## Quick check
+Install Python 3.8 or later and Icarus Verilog. From the repository root, with `iverilog` and `vvp` on PATH, run
 
-Install Python 3.8+ and Icarus Verilog with `iverilog` and `vvp` available on PATH. From the repository root run
-
-```bash
+```sh
 python tests/run.py
 ```
 
-The runner builds in a temporary directory. It checks the five pipeline stages, the bundled program, and a directed pipeline test. It checks 18 branch cases and compares 48 deterministic programs of 225 instructions each against a sequential Python model. The generated cases mix register operations, immediate operations, and aligned memory accesses. They check register destinations, values, writeback PCs, store addresses, and store data. Branches and jumps are covered by the directed tests.
+The runner builds in a temporary directory and returns a nonzero exit code on a mismatch. It runs eight self-checking testbenches, 18 branch cases, 16 call/return programs and 48 deterministic programs of 225 instructions. The Python reference compares register destinations, writeback PCs, values, store addresses, source data and store widths.
 
-A successful run prints seven testbench `PASS` lines, a branch result, and a summary for 10,800 generated instructions. A mismatch stops the run and reports the failing case.
+| Test | Main checks |
+|---|---|
+| `tb_RISC_V_CPU` | Full program, all 32 nonzero register writes and two stores via the public ports |
+| `tb_pipeline` | Bypass priority, load dependencies, redirects, wrong-path operations and reset during pending writes |
+| `tb_traps` | 17 fault and ordering cases, including faults on squashed paths |
+| `tb_instruction_*` | Five individual stage tests |
 
-## Architecture
+The example writes 5 to byte addresses 0 and 4, counts down from 3, jumps forward and finishes in a `jal x0,0` loop. At that point `x1 = 0xDEADC000`, `x2 = 0xBEEF0000` and `x31 = 20`.
+
+## Datapath
 
 ```mermaid
 flowchart LR
-    IF["IF<br/>Instruction Fetch"] --> ID["ID<br/>Decode & Register Read"]
-    ID --> EX["EX<br/>ALU & Branch"]
-    EX --> MEM["MEM<br/>Data Memory"]
-    MEM --> WB["WB<br/>Write Back"]
-    MEM -. "forward" .-> EX
-    WB -. "forward" .-> EX
+    IF["IF · PC and instruction ROM"] --> ID["ID · decode and register file"]
+    ID --> EX["EX · ALU and branch resolution"]
+    EX --> MEM["MEM · data RAM"]
+    MEM --> WB["WB · result selection"]
+    MEM -. "ALU result" .-> EX
+    WB -. "writeback" .-> EX
+    WB -. "same-cycle bypass" .-> ID
+    EX -. "redirect" .-> IF
 ```
 
-### Pipeline Stages
+- `instruction_fetch.v` keeps the PC and the registered output of `instruction_rom.v` aligned. A stall holds both. A redirect invalidates the younger instruction.
+- `instruction_decode.v` selects only registers actually read by the instruction. Writes to `x0` are ignored. A simultaneous read of the WB destination receives the new value.
+- `instruction_execute.v` resolves branches on forwarded operands. `hazard_unit.v` gives the newest MEM ALU result priority over WB. A dependent instruction after a load stalls for one cycle. A taken transfer clears both younger pipeline slots.
+- `instruction_memory.v` captures the metadata for the synchronous read in `data_memory.v`. The return word, byte lane, signedness and register destination reach WB together.
+- `instruction_writeback.v` selects the ALU result, load data or link address. `trap_unit.v` preserves the first synchronous fault and prevents younger side effects.
 
-| Stage | Main responsibilities | RTL module |
-|---|---|---|
-| IF | Program-counter update, instruction fetch, and `PC + 4` generation | `instruction_fetch.v` |
-| ID | Instruction decode, register-file access, immediate generation, and ID/EX pipeline registers | `instruction_decode.v` |
-| EX | Operand forwarding, ALU operation, branch-target calculation, and EX/MEM pipeline registers | `instruction_execute.v` |
-| MEM | Data-memory access and MEM/WB pipeline registers | `instruction_memory.v` |
-| WB | Selection of ALU, memory, or `PC + 4` result for register write-back | `instruction_writeback.v` |
+### Instructions
 
-The primary integration module is `RISC_V_CPU.v`.
-
-## Instruction scope
-
-| Group | Instructions |
+| Group | Operations |
 |---|---|
 | Register ALU | ADD, SUB, SLL, SLT, SLTU, XOR, SRL, SRA, OR, AND |
 | Immediate ALU | ADDI, SLLI, SLTI, SLTIU, XORI, SRLI, SRAI, ORI, ANDI |
-| Loads | LB, LH, LW, LBU, LHU |
-| Stores | SB, SH, SW |
+| Loads and stores | LB, LH, LW, LBU, LHU, SB, SH, SW |
 | Branches | BEQ, BNE, BLT, BGE, BLTU, BGEU |
-| Jumps | JAL, JALR |
-| Upper immediate | LUI, AUIPC |
+| Jumps and upper immediates | JAL, JALR, LUI, AUIPC |
+| Ordering and environment | FENCE, ECALL, EBREAK |
 
-## Pipeline behavior
+The instruction encodings follow [RV32I](https://docs.riscv.org/reference/isa/v20260120/unpriv/rv32.html). FENCE has no extra work in this single-core, in-order local-memory system. ECALL and EBREAK stop the core through the trap interface below. The project has no privileged trap handler, CSR file, interrupt controller, compressed instructions or M extension. These regressions do not constitute formal ISA certification.
 
-- The register file bypasses WB data on a simultaneous read and write. Register `x0` always reads zero.
-- `hazard_unit.v` prioritizes the MEM ALU result over WB. A dependent instruction following a load holds the PC and IF/ID for one cycle. `FlushE` inserts a bubble so the consumer can use the loaded value from WB.
-- The EX stage compares forwarded operands. A taken branch or jump redirects the PC and flushes both younger instructions. JAL and JALR save PC + 4. JALR uses forwarded rs1 plus the signed offset and clears bit 0.
-- Instruction and data memories each have 256 words and use byte addresses 0 through 1023. The ROM and data RAM use synchronous reads. Their registered outputs form part of IF/ID and MEM/WB respectively. Data writes occur at the rising edge. The data memory is little-endian, initialized to zero, and retained across reset.
-- The model requires naturally aligned memory accesses and word-aligned instruction addresses. Misaligned or out-of-range data accesses suppress the load writeback or store. Invalid fetch addresses return a NOP. The processor has no trap handler.
+### Clock, reset and memories
 
-## Repository Structure
+`clk` is sampled on its rising edge. Asserting `rst_n` low resets the PC, pipeline state, register file and trap outputs. Release reset synchronously with the clock. Data RAM is initialized to zero at configuration and retains its contents across CPU resets.
 
-```text
-RISC_V_CPU/
-├── RISC-V_CPU.xpr
-├── RISC-V_CPU.srcs/
-│   ├── sources_1/new/
-│   │   ├── RISC_V_CPU.v              # Primary top-level CPU
-│   │   ├── instruction_fetch.v       # IF stage
-│   │   ├── instruction_decode.v      # ID stage
-│   │   ├── instruction_execute.v     # EX stage
-│   │   ├── instruction_memory.v      # MEM stage
-│   │   ├── instruction_writeback.v   # WB stage
-│   │   ├── control_unit_top.v        # Decoder integration
-│   │   ├── main_decoder.v            # Main control decoder
-│   │   ├── ALU_decoder.v             # ALU control decoder
-│   │   ├── hazard_unit.v             # Forwarding, stalls and flushes
-│   │   ├── register_file.v
-│   │   ├── data_memory.v
-│   │   ├── instruction_rom.v     # Instruction ROM used by IF
-│   │   ├── extend.v                  # Immediate generator
-│   │   ├── ALU.v
-│   │   ├── pc_module.v
-│   │   ├── pc_adder.v
-│   │   ├── mux_2_1.v
-│   │   ├── mux_3_1.v
-│   │   └── memfile.mem               # Simulation instruction image
-│   └── sim_1/new/
-│       ├── tb_RISC_V_CPU.v
-│       ├── tb_pipeline.v
-│       ├── tb_instruction_fetch.v
-│       ├── tb_instruction_decode.v
-│       ├── tb_instruction_execute.v
-│       ├── tb_instruction_memory.v
-│       └── tb_instruction_writeback.v
-├── tests/                          # Icarus runner, reference model and trace bench
-└── simulation_tb_RISC_V_CPU_behav.wcfg
+The ROM and little-endian RAM have separate byte-addressed ranges of 0–1023, each holding 256 words. Instructions require four-byte alignment. Data accesses require natural alignment. Unmapped addresses never wrap to a low memory location.
+
+To change the program, edit `RISC-V_CPU.srcs/sources_1/new/memfile.mem`. Use eight hexadecimal digits per instruction. The optional `@ff` directive selects word 255. Unused locations are initialized to NOP. Replace the expected trace in `tb_RISC_V_CPU.v` when replacing the demo. Generated tests use private copies.
+
+## Top-level outputs
+
+Sample each trace channel at the rising edge. Payloads are meaningful only when the corresponding enable is high. When both channels fire, WB is the older instruction.
+
+| Enable | Payload |
+|---|---|
+| `TraceRegWrite` | `TracePC` is the address of the instruction writing `TraceResult` to nonzero register `TraceRD` |
+| `TraceMemWrite` | `TraceAddress` is the byte address, `TraceData` is the unshifted source value and `TraceSize` is 0, 1 or 2 for byte, halfword or word |
+
+### Synchronous faults
+
+`Trap` stays high until reset. `TrapPC`, `TrapCause` and `TrapValue` stay stable. Older instructions can finish. The faulting instruction and younger instructions cannot write a register or RAM. A misaligned taken target faults at the control transfer. An aligned, unmapped target faults on fetch, allowing the older jump to save its link.
+
+The four-bit cause numbers use the [RISC-V exception code assignments](https://docs.riscv.org/reference/isa/v20260120/priv/machine.html). This design uses code 11 for ECALL and reports the event externally. Reset restarts at zero.
+
+| Cause | Event | TrapValue |
+|---|---|---|
+| 0 | Taken target is misaligned | Target address |
+| 1 | Fetch outside ROM | Fetch address |
+| 2 | Unsupported instruction | Instruction bits |
+| 3 | EBREAK | 0 |
+| 4 / 5 | Misaligned / unmapped load | Effective address |
+| 6 / 7 | Misaligned / unmapped store | Effective address |
+| 11 | ECALL | 0 |
+
+## Vivado
+
+Open `RISC-V_CPU.xpr`, choose `tb_RISC_V_CPU` in Simulation Sources and run behavioral simulation to completion. The demo finishes at 680 ns including the startup reset. For a different simulation top, use a fresh waveform layout. The project file was created in Vivado 2018.3. Tests below were run with Vivado 2022.2.
+
+The automated check works on a temporary copy so that project upgrades cannot change the original. When Vivado is on PATH, use
+
+```sh
+python tests/vivado_check.py --mode all --reports reports
 ```
 
-The project and the standalone runner use the same RTL source directory.
+Use `--vivado "D:/path/to/Vivado/2022.2/bin/vivado.bat"` if needed. The optional reports directory must be new. `--mode rtl` runs all eight XSim benches. `--mode fpga` synthesizes the CPU, checks block RAM inference and latches, places and routes the core, checks internal setup and hold slack, then simulates the synthesized functional netlist with the same demo scoreboard.
 
-## Vivado simulation
+### Verified implementation
 
-The project was created in Vivado 2018.3 for `xc7k70tfbv676-1`. Behavioral simulations were also exercised in XSim 2022.2. A newer Vivado release may upgrade the project file when opening it.
+Vivado 2022.2 produced the following results after routing the core with a 10 ns clock and `BUFGCTRL_X0Y0` as the modeled input clock source.
 
-1. Open `RISC-V_CPU.xpr`.
-2. In **Simulation Sources**, select `tb_RISC_V_CPU` as the simulation top.
-3. Choose **Run Simulation → Run Behavioral Simulation**, then **Run All**.
-4. Look for `PASS tb_RISC_V_CPU` at 580 ns. The test checks 32 register writes and two stores. The final state includes `x1 = 0xDEADC000`, `x2 = 0xBEEF0000`, `x31 = 20`, and the value 5 at addresses 0 and 4.
+| Metric | Result |
+|---|---:|
+| Slice LUTs | 1,603 |
+| Slice registers | 1,595 |
+| RAMB18E1 | 2 |
+| DSPs | 0 |
+| Routed nets | 2,758 of 2,758 |
+| Routing errors | 0 |
+| Worst setup slack | +0.179 ns |
+| Worst hold slack | +0.132 ns |
 
-Use `tb_pipeline` for dependency, redirection, and byte-lane tests. It loads a separate program in simulation, checks four load stalls, and finishes at 670 ns. The saved waveform layout uses the hierarchy of `tb_RISC_V_CPU`. Select a fresh waveform when changing the simulation top.
+Both RTL and post-synthesis functional simulation passed the program scoreboard. Results may vary with device, clock source, tool version and implementation strategy.
 
-The five `tb_instruction_*` benches cover IF, ID, EX, MEM, and WB individually. Testbenches use SystemVerilog system tasks. The design sources remain Verilog.
-
-## Loading a different program
-
-`RISC-V_CPU.srcs/sources_1/new/instruction_rom.v` reads `memfile.mem` with `$readmemh`. Each eight-digit hexadecimal word represents one instruction. The address directive `@ff` selects the last **word** of the ROM. Unused locations are initialized to NOP. The example counts down from 3, takes a forward JAL, then finishes in a `jal x0,0` loop.
-
-The integrated testbench checks the bundled image. If you change that image, update its expected write sequence or use a separate testbench. The test runner never writes to the project ROM file.
-
-## Project status
-
-This project implements the instruction subset above. System instructions, exceptions, interrupts, CSRs and the M extension are outside its scope. A board implementation needs a wrapper for the trace outputs and board-specific constraints. Behavioral test results do not establish FPGA timing or full ISA compliance.
+This is an out-of-context check on `xc7k70tfbv676-1`. It covers internal synchronous paths with a 10 ns clock. Physical I/O, asynchronous reset release, board-specific constraints, bitstream generation and hardware operation require separate integration and validation.
 
 ## Contributing
 
