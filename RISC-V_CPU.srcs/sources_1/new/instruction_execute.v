@@ -95,12 +95,14 @@ module instruction_execute(
         end
     end
 
-    // Compare the forwarded operands; signed and unsigned branches differ.
+    // Resolve equality in parallel with the ALU. This keeps the adder and
+    // result selector off the path from forwarded data to the fetch enable.
+    wire EqualE = (Src_A == Src_B_interim);
     reg TakeBranch;
     always @(*) begin
         case (Funct3E)
-            3'b000: TakeBranch = ZeroE; // BEQ
-            3'b001: TakeBranch = !ZeroE; // BNE
+            3'b000: TakeBranch = EqualE; // BEQ
+            3'b001: TakeBranch = !EqualE; // BNE
             3'b100: TakeBranch = $signed(Src_A) <  $signed(Src_B_interim);
             3'b101: TakeBranch = $signed(Src_A) >= $signed(Src_B_interim);
             3'b110: TakeBranch = Src_A <  Src_B_interim;
