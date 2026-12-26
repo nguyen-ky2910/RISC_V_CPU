@@ -14,13 +14,12 @@ module instruction_memory(
     output [31:0] PCPlus4W, ALU_ResultW, ReadDataW
 );
 
-    wire [31:0] ReadDataM;
     wire AccessOK;
 
     reg RegWriteM_r;
     reg [1:0] ResultSrcM_r;
     reg [4:0] RD_M_r;
-    reg [31:0] PCPlus4M_r, ALU_ResultM_r, ReadDataM_r;
+    reg [31:0] PCPlus4M_r, ALU_ResultM_r;
 
     // Use the same access check as the RAM, including size and alignment.
     assign StoreValidM = MemWriteM && AccessOK;
@@ -33,7 +32,7 @@ module instruction_memory(
         .WE(MemWriteM),
         .WD(WriteDataM),
         .A(ALU_ResultM),
-        .RD(ReadDataM)
+        .RD(ReadDataW)
     );
 
     always @(posedge clk or negedge rst_n) begin
@@ -43,7 +42,6 @@ module instruction_memory(
             RD_M_r <= 5'h00;
             PCPlus4M_r <= 32'h00000000;
             ALU_ResultM_r <= 32'h00000000;
-            ReadDataM_r <= 32'h00000000;
         end
         else begin
             // Suppress invalid loads; ordinary ALU results are not RAM addresses.
@@ -52,7 +50,6 @@ module instruction_memory(
             RD_M_r <= RD_M;
             PCPlus4M_r <= PCPlus4M;
             ALU_ResultM_r <= ALU_ResultM;
-            ReadDataM_r <= ReadDataM;
         end
     end
 
@@ -61,6 +58,5 @@ module instruction_memory(
     assign RD_W = RD_M_r;
     assign PCPlus4W = PCPlus4M_r;
     assign ALU_ResultW = ALU_ResultM_r;
-    assign ReadDataW = ReadDataM_r;
 
 endmodule

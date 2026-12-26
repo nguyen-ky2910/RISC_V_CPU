@@ -60,7 +60,7 @@ The primary integration module is `RISC_V_CPU.v`.
 - The register file bypasses WB data on a simultaneous read and write. Register `x0` always reads zero.
 - `hazard_unit.v` prioritizes the MEM ALU result over WB. A dependent instruction following a load holds the PC and IF/ID for one cycle. `FlushE` inserts a bubble so the consumer can use the loaded value from WB.
 - The EX stage compares forwarded operands. A taken branch or jump redirects the PC and flushes both younger instructions. JAL and JALR save PC + 4. JALR uses forwarded rs1 plus the signed offset and clears bit 0.
-- Instruction and data memories each have 256 words and use byte addresses 0 through 1023. The instruction ROM reads synchronously into IF/ID. Data reads are combinational. Data writes occur at the rising edge. The data memory is little-endian, initialized to zero, and retained across reset.
+- Instruction and data memories each have 256 words and use byte addresses 0 through 1023. The ROM and data RAM use synchronous reads. Their registered outputs form part of IF/ID and MEM/WB respectively. Data writes occur at the rising edge. The data memory is little-endian, initialized to zero, and retained across reset.
 - The model requires naturally aligned memory accesses and word-aligned instruction addresses. Misaligned or out-of-range data accesses suppress the load writeback or store. Invalid fetch addresses return a NOP. The processor has no trap handler.
 
 ## Repository Structure

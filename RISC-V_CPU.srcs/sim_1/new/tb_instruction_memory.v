@@ -89,6 +89,16 @@ module tb_instruction_memory;
         store(0, 1023, 32'h80);
         check_load(0, 1023, 32'hffffff80, 1);
 
+        // A reset invalidates the read port without erasing the RAM array.
+        rst_n = 0;
+        #1;
+        if (RegWriteW !== 0 || ReadDataW !== 0) $fatal(1, "Reset during load");
+        store(2, 4, 0);
+        rst_n = 1;
+        check_load(2, 4, 32'h123478dd, 1);
+        check_load(0, 4, 32'hffffffdd, 1);
+        check_load(4, 5, 32'h00000078, 1);
+
         ALU_ResultM = 32'h11223344;
         ResultSrcM = 0;
         @(negedge clk);
