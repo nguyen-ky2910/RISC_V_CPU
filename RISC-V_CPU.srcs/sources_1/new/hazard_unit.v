@@ -1,25 +1,6 @@
 `timescale 1ns / 1ps
-//////////////////////////////////////////////////////////////////////////////////
-// Company: 
-// Engineer: 
-// 
-// Create Date: 12/20/2025 09:50:32 AM
-// Design Name: 
-// Module Name: hazard_unit
-// Project Name: 
-// Target Devices: 
-// Tool Versions: 
-// Description: 
-// 
-// Dependencies: 
-// 
-// Revision:
-// Revision 0.01 - File Created
-// Additional Comments:
-// 
-//////////////////////////////////////////////////////////////////////////////////
 
-
+// Resolve data dependencies and discard younger instructions on a redirect.
 module hazard_unit(
     input rst_n, RegWriteM, RegWriteW, PCSrcE,
     input [4:0] RD_E, RD_M, RD_W, Rs1_D, Rs2_D, Rs1_E, Rs2_E,

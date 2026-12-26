@@ -1,45 +1,24 @@
 `timescale 1ns / 1ps
-//////////////////////////////////////////////////////////////////////////////////
-// Company: 
-// Engineer: 
-// 
-// Create Date: 12/17/2025 04:38:39 PM
-// Design Name: 
-// Module Name: tb_instruction_fetch
-// Project Name: 
-// Target Devices: 
-// Tool Versions: 
-// Description: 
-// 
-// Dependencies: 
-// 
-// Revision:
-// Revision 0.01 - File Created
-// Additional Comments:
-// 
-//////////////////////////////////////////////////////////////////////////////////
 
-
-
-module tb_instruction_fetch(
-);
+// Check PC and instruction alignment through stalls and redirects.
+module tb_instruction_fetch;
     reg PCSrcE, rst_n, clk, stall;
     reg [31:0] PCTargetE;
     wire [31:0] InstrD, PCD, PCPlus4D;
-    
+
     instruction_fetch caoky(
         .FlushD(PCSrcE),
         .StallF(stall),
         .StallD(stall),
-        .clk(clk), 
-        .rst_n(rst_n), 
-        .PCSrcE(PCSrcE), 
-        .PCTargetE(PCTargetE), 
-        .InstrD(InstrD), 
-        .PCD(PCD), 
+        .clk(clk),
+        .rst_n(rst_n),
+        .PCSrcE(PCSrcE),
+        .PCTargetE(PCTargetE),
+        .InstrD(InstrD),
+        .PCD(PCD),
         .PCPlus4D(PCPlus4D)
     );
-  
+
     initial clk = 0;
     always #5 clk = ~clk;
 

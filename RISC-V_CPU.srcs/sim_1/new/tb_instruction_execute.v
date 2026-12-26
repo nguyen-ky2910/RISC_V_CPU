@@ -1,26 +1,6 @@
 `timescale 1ns / 1ps
-//////////////////////////////////////////////////////////////////////////////////
-// Company: 
-// Engineer: 
-// 
-// Create Date: 12/19/2025 02:04:43 PM
-// Design Name: 
-// Module Name: tb_instruction_execute
-// Project Name: 
-// Target Devices: 
-// Tool Versions: 
-// Description: 
-// 
-// Dependencies: 
-// 
-// Revision:
-// Revision 0.01 - File Created
-// Additional Comments:
-// 
-//////////////////////////////////////////////////////////////////////////////////
 
-
-
+// Check arithmetic edge cases, forwarded store data, and branch decisions.
 module tb_instruction_execute;
     reg clk;
     reg rst_n;
@@ -39,36 +19,35 @@ module tb_instruction_execute;
     wire [31:0] PCPlus4M, WriteDataM, ALU_ResultM;
     wire [31:0] PCTargetE;
 
- 
     instruction_execute caoky (
-        .clk(clk), 
-        .rst_n(rst_n), 
+        .clk(clk),
+        .rst_n(rst_n),
         .Funct3E(Funct3E),
         .JumpE(JumpE),
         .JalrE(1'b0),
-        .RegWriteE(RegWriteE), 
-        .ALUSrcE(ALUSrcE), 
-        .MemWriteE(MemWriteE), 
-        .ResultSrcE(ResultSrcE), 
-        .BranchE(BranchE), 
-        .ALUControlE(ALUControlE), 
+        .RegWriteE(RegWriteE),
+        .ALUSrcE(ALUSrcE),
+        .MemWriteE(MemWriteE),
+        .ResultSrcE(ResultSrcE),
+        .BranchE(BranchE),
+        .ALUControlE(ALUControlE),
         .ResultW(ResultW),
         .ForwardA_E(ForwardA_E),
         .ForwardB_E(ForwardB_E),
-        .RD1_E(RD1_E), 
-        .RD2_E(RD2_E), 
-        .Imm_Ext_E(Imm_Ext_E), 
-        .RD_E(RD_E), 
-        .PCE(PCE), 
-        .PCPlus4E(PCPlus4E), 
-        .PCSrcE(PCSrcE), 
-        .RegWriteM(RegWriteM), 
-        .MemWriteM(MemWriteM), 
-        .ResultSrcM(ResultSrcM), 
-        .RD_M(RD_M), 
-        .PCPlus4M(PCPlus4M), 
-        .WriteDataM(WriteDataM), 
-        .ALU_ResultM(ALU_ResultM), 
+        .RD1_E(RD1_E),
+        .RD2_E(RD2_E),
+        .Imm_Ext_E(Imm_Ext_E),
+        .RD_E(RD_E),
+        .PCE(PCE),
+        .PCPlus4E(PCPlus4E),
+        .PCSrcE(PCSrcE),
+        .RegWriteM(RegWriteM),
+        .MemWriteM(MemWriteM),
+        .ResultSrcM(ResultSrcM),
+        .RD_M(RD_M),
+        .PCPlus4M(PCPlus4M),
+        .WriteDataM(WriteDataM),
+        .ALU_ResultM(ALU_ResultM),
         .PCTargetE(PCTargetE)
     );
 

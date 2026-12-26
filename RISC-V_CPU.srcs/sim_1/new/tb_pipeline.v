@@ -1,5 +1,6 @@
 `timescale 1ns / 1ps
 
+// Exercise dependencies and control transfers across actual stage boundaries.
 module tb_pipeline;
     reg clk, rst_n;
     integer i, stalls;
@@ -70,29 +71,29 @@ module tb_pipeline;
         rst_n = 1;
         repeat (65) @(negedge clk);
         if (stalls !== 4) $fatal(1, "Expected 4 load stalls, got %0d", stalls);
-        if (caoky.Decode.Resgister_File.register[3] !== 24 ||
-            caoky.Decode.Resgister_File.register[6] !== 24 ||
+        if (caoky.Decode.Register_File.register[3] !== 24 ||
+            caoky.Decode.Register_File.register[6] !== 24 ||
             caoky.Memory.dmem.mem[4] !== 24)
             $fatal(1, "Load to ALU, store address or store data");
-        if (caoky.Decode.Resgister_File.register[7] !== 6 ||
-            caoky.Decode.Resgister_File.register[8] !== 0 ||
-            caoky.Decode.Resgister_File.register[10] !== 16)
+        if (caoky.Decode.Register_File.register[7] !== 6 ||
+            caoky.Decode.Register_File.register[8] !== 0 ||
+            caoky.Decode.Register_File.register[10] !== 16)
             $fatal(1, "Unused operand, x0 or forwarding priority");
-        if (caoky.Decode.Resgister_File.register[11] !== 0 ||
-            caoky.Decode.Resgister_File.register[12] !== 1 ||
+        if (caoky.Decode.Register_File.register[11] !== 0 ||
+            caoky.Decode.Register_File.register[12] !== 1 ||
             caoky.Memory.dmem.mem[0] !== 0)
             $fatal(1, "Loop or wrong-path side effect");
-        if (caoky.Decode.Resgister_File.register[13] !== 96 ||
-            caoky.Decode.Resgister_File.register[14] !== 97)
+        if (caoky.Decode.Register_File.register[13] !== 96 ||
+            caoky.Decode.Register_File.register[14] !== 97)
             $fatal(1, "JAL target or link");
-        if (caoky.Decode.Resgister_File.register[15] !== 32'h80008000 ||
-            caoky.Decode.Resgister_File.register[16] !== 32'h10008070)
+        if (caoky.Decode.Register_File.register[15] !== 32'h80008000 ||
+            caoky.Decode.Register_File.register[16] !== 32'h10008070)
             $fatal(1, "Upper immediate or AUIPC base");
-        if (caoky.Decode.Resgister_File.register[18] !== 124 ||
-            caoky.Decode.Resgister_File.register[19] !== 123)
+        if (caoky.Decode.Register_File.register[18] !== 124 ||
+            caoky.Decode.Register_File.register[19] !== 123)
             $fatal(1, "JALR target or link");
-        if (caoky.Decode.Resgister_File.register[21] !== 32'hffffff80 ||
-            caoky.Decode.Resgister_File.register[22] !== 32'h0000ff80 ||
+        if (caoky.Decode.Register_File.register[21] !== 32'hffffff80 ||
+            caoky.Decode.Register_File.register[22] !== 32'h0000ff80 ||
             caoky.Memory.dmem.mem[5] !== 32'hff808000)
             $fatal(1, "Subword forwarding, sign extension or lane selection");
         $display("PASS tb_pipeline");

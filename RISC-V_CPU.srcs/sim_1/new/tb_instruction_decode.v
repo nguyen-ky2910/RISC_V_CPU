@@ -1,42 +1,19 @@
 `timescale 1ns / 1ps
-//////////////////////////////////////////////////////////////////////////////////
-// Company: 
-// Engineer: 
-// 
-// Create Date: 12/18/2025 05:01:53 PM
-// Design Name: 
-// Module Name: tb_instruction_decode
-// Project Name: 
-// Target Devices: 
-// Tool Versions: 
-// Description: 
-// 
-// Dependencies: 
-// 
-// Revision:
-// Revision 0.01 - File Created
-// Additional Comments:
-// 
-//////////////////////////////////////////////////////////////////////////////////
 
-
+// Check immediate generation, operand selection, and same-cycle register bypass.
 module tb_instruction_decode;
 
-    // 1. Khai báo tín hi?u Input (reg) và Output (wire)
     reg clk;
     reg rst_n;
-    
-    // Tín hi?u t? giai ?o?n Writeback (?? gi? l?p vi?c ghi vào Register File)
+
     reg RegWriteW;
     reg [4:0] RDW;
     reg [31:0] ResultW;
 
-    // Tín hi?u t? giai ?o?n Fetch (L?nh và PC)
     reg [31:0] InstrD;
     reg [31:0] PCD;
     reg [31:0] PCPlus4D;
 
-    // Các tín hi?u Output c?n quan sát (Execute Stage)
     wire RegWriteE, ALUSrcE, MemWriteE, JumpE, BranchE;
     wire [1:0] ResultSrcE;
     wire [3:0] ALUControlE;
@@ -44,31 +21,30 @@ module tb_instruction_decode;
     wire [4:0] RS1_E, RS2_E, RD_E;
     wire [31:0] PCE, PCPlus4E;
 
-    // 2. Kh?i t?o DUT (Device Under Test)
     instruction_decode caoky (
         .FlushE(1'b0),
-        .clk(clk), 
-        .rst_n(rst_n), 
-        .RegWriteW(RegWriteW), 
-        .RDW(RDW), 
-        .InstrD(InstrD), 
-        .PCD(PCD), 
-        .PCPlus4D(PCPlus4D), 
-        .ResultW(ResultW), 
-        .RegWriteE(RegWriteE), 
-        .ALUSrcE(ALUSrcE), 
-        .MemWriteE(MemWriteE), 
-        .ResultSrcE(ResultSrcE), 
+        .clk(clk),
+        .rst_n(rst_n),
+        .RegWriteW(RegWriteW),
+        .RDW(RDW),
+        .InstrD(InstrD),
+        .PCD(PCD),
+        .PCPlus4D(PCPlus4D),
+        .ResultW(ResultW),
+        .RegWriteE(RegWriteE),
+        .ALUSrcE(ALUSrcE),
+        .MemWriteE(MemWriteE),
+        .ResultSrcE(ResultSrcE),
         .BranchE(BranchE),
         .JumpE(JumpE),
-        .ALUControlE(ALUControlE), 
-        .RD1_E(RD1_E), 
-        .RD2_E(RD2_E), 
-        .Imm_Ext_E(Imm_Ext_E), 
-        .RS1_E(RS1_E), 
-        .RS2_E(RS2_E), 
-        .RD_E(RD_E), 
-        .PCE(PCE), 
+        .ALUControlE(ALUControlE),
+        .RD1_E(RD1_E),
+        .RD2_E(RD2_E),
+        .Imm_Ext_E(Imm_Ext_E),
+        .RS1_E(RS1_E),
+        .RS2_E(RS2_E),
+        .RD_E(RD_E),
+        .PCE(PCE),
         .PCPlus4E(PCPlus4E)
     );
 

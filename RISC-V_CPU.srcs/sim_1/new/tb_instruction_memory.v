@@ -1,26 +1,6 @@
 `timescale 1ns / 1ps
-//////////////////////////////////////////////////////////////////////////////////
-// Company: 
-// Engineer: 
-// 
-// Create Date: 12/19/2025 08:52:50 PM
-// Design Name: 
-// Module Name: tb_instruction_memory
-// Project Name: 
-// Target Devices: 
-// Tool Versions: 
-// Description: 
-// 
-// Dependencies: 
-// 
-// Revision:
-// Revision 0.01 - File Created
-// Additional Comments:
-// 
-//////////////////////////////////////////////////////////////////////////////////
 
-
-
+// Check byte lanes, load extension, and invalid address handling.
 module tb_instruction_memory;
     reg clk;
     reg rst_n;
@@ -35,25 +15,25 @@ module tb_instruction_memory;
     wire [4:0] RD_W;
     wire [31:0] PCPlus4W, ALU_ResultW, ReadDataW;
 
-
     instruction_memory caoky (
         .Funct3M(Funct3M),
-        .clk(clk), 
-        .rst_n(rst_n), 
-        .RegWriteM(RegWriteM), 
-        .MemWriteM(MemWriteM), 
-        .ResultSrcM(ResultSrcM), 
-        .RD_M(RD_M), 
-        .PCPlus4M(PCPlus4M), 
-        .WriteDataM(WriteDataM), 
-        .ALU_ResultM(ALU_ResultM), 
-        .RegWriteW(RegWriteW), 
-        .ResultSrcW(ResultSrcW), 
-        .RD_W(RD_W), 
-        .PCPlus4W(PCPlus4W), 
-        .ALU_ResultW(ALU_ResultW), 
+        .clk(clk),
+        .rst_n(rst_n),
+        .RegWriteM(RegWriteM),
+        .MemWriteM(MemWriteM),
+        .ResultSrcM(ResultSrcM),
+        .RD_M(RD_M),
+        .PCPlus4M(PCPlus4M),
+        .WriteDataM(WriteDataM),
+        .ALU_ResultM(ALU_ResultM),
+        .RegWriteW(RegWriteW),
+        .ResultSrcW(ResultSrcW),
+        .RD_W(RD_W),
+        .PCPlus4W(PCPlus4W),
+        .ALU_ResultW(ALU_ResultW),
         .ReadDataW(ReadDataW)
     );
+
     initial clk = 0;
     always #5 clk = ~clk;
 

@@ -1,26 +1,6 @@
 `timescale 1ns / 1ps
-//////////////////////////////////////////////////////////////////////////////////
-// Company: 
-// Engineer: 
-// 
-// Create Date: 12/19/2025 10:24:33 PM
-// Design Name: 
-// Module Name: tb_instruction_writeback
-// Project Name: 
-// Target Devices: 
-// Tool Versions: 
-// Description: 
-// 
-// Dependencies: 
-// 
-// Revision:
-// Revision 0.01 - File Created
-// Additional Comments:
-// 
-//////////////////////////////////////////////////////////////////////////////////
 
-
-
+// Check all writeback sources, including the reserved selector.
 module tb_instruction_writeback;
     reg [1:0] ResultSrcW;
     reg [31:0] PCPlus4W;
@@ -30,10 +10,10 @@ module tb_instruction_writeback;
     wire [31:0] ResultW;
 
     instruction_writeback caoky (
-        .ResultSrcW(ResultSrcW), 
-        .PCPlus4W(PCPlus4W), 
-        .ALU_ResultW(ALU_ResultW), 
-        .ReadDataW(ReadDataW), 
+        .ResultSrcW(ResultSrcW),
+        .PCPlus4W(PCPlus4W),
+        .ALU_ResultW(ALU_ResultW),
+        .ReadDataW(ReadDataW),
         .ResultW(ResultW)
     );
 

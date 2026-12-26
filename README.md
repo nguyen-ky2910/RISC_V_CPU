@@ -82,7 +82,7 @@ RISC_V_CPU/
 │   │   ├── hazard_unit.v             # Forwarding, stalls and flushes
 │   │   ├── register_file.v
 │   │   ├── data_memory.v
-│   │   ├── instruction_memmory.v     # Instruction ROM used by IF
+│   │   ├── instruction_rom.v     # Instruction ROM used by IF
 │   │   ├── extend.v                  # Immediate generator
 │   │   ├── ALU.v
 │   │   ├── pc_module.v
@@ -102,7 +102,7 @@ RISC_V_CPU/
 └── simulation_tb_RISC_V_CPU_behav.wcfg
 ```
 
-The repository also contains experimental or alternative RTL files. The module hierarchy instantiated by `RISC_V_CPU.v` is the reference implementation documented above.
+The project and the standalone runner use the same RTL source directory.
 
 ## Vivado simulation
 
@@ -119,7 +119,7 @@ The five `tb_instruction_*` benches cover IF, ID, EX, MEM, and WB individually. 
 
 ## Loading a different program
 
-`RISC-V_CPU.srcs/sources_1/new/instruction_memmory.v` reads `memfile.mem` with `$readmemh`. Each eight-digit hexadecimal word represents one instruction. The address directive `@ff` selects the last **word** of the ROM. Unused locations are initialized to NOP. The example counts down from 3, takes a forward JAL, then finishes in a `jal x0,0` loop.
+`RISC-V_CPU.srcs/sources_1/new/instruction_rom.v` reads `memfile.mem` with `$readmemh`. Each eight-digit hexadecimal word represents one instruction. The address directive `@ff` selects the last **word** of the ROM. Unused locations are initialized to NOP. The example counts down from 3, takes a forward JAL, then finishes in a `jal x0,0` loop.
 
 The integrated testbench checks the bundled image. If you change that image, update its expected write sequence or use a separate testbench. The test runner never writes to the project ROM file.
 

@@ -1,25 +1,6 @@
 `timescale 1ns / 1ps
-//////////////////////////////////////////////////////////////////////////////////
-// Company: 
-// Engineer: 
-// 
-// Create Date: 12/18/2025 03:07:10 PM
-// Design Name: 
-// Module Name: ALU_decoder
-// Project Name: 
-// Target Devices: 
-// Tool Versions: 
-// Description: 
-// 
-// Dependencies: 
-// 
-// Revision:
-// Revision 0.01 - File Created
-// Additional Comments:
-// 
-//////////////////////////////////////////////////////////////////////////////////
 
-// module nay se quyet dinh tong the cho ALU( cong, tru , and , or)
+// Translate the instruction fields into the operation selected by the EX stage.
 module ALU_decoder(
     input [6:0] Op, funct7,
     input [2:0] funct3,

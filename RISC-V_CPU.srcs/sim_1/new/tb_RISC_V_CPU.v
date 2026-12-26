@@ -1,5 +1,6 @@
 `timescale 1ns / 1ps
 
+// Check the complete register and store sequence of the bundled program.
 module tb_RISC_V_CPU;
     reg clk, rst_n;
     integer stores;
@@ -82,7 +83,7 @@ module tb_RISC_V_CPU;
         @(negedge clk);
         if (stores !== 2 || caoky.Memory.dmem.mem[0] !== 5 ||
             caoky.Memory.dmem.mem[1] !== 5 ||
-            caoky.Decode.Resgister_File.register[31] !== 20)
+            caoky.Decode.Register_File.register[31] !== 20)
             $fatal(1, "Incorrect final state");
         $display("PASS tb_RISC_V_CPU");
         $finish;

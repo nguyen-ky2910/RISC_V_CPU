@@ -11,7 +11,7 @@ from reference import LENGTH, branches, program
 ROOT = Path(__file__).resolve().parents[1]
 RTL = ROOT / "RISC-V_CPU.srcs" / "sources_1" / "new"
 SIM = ROOT / "RISC-V_CPU.srcs" / "sim_1" / "new"
-SOURCES = sorted(p for p in RTL.glob("*.v") if p.name != "RISC_CLAUDE.v")
+SOURCES = sorted(RTL.glob("*.v"))
 
 
 def compile_test(folder, bench):
