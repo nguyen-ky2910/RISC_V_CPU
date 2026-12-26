@@ -96,3 +96,41 @@ def branches():
                 events.append(f"W 4 00000002 {pc + 16:08x}")
             events.append(f"W 5 00000003 {pc + 20:08x}")
     return words, events
+
+
+def control_flow(seed):
+    """Call a subroutine, return through a loaded link and cross a taken branch."""
+    rng = random.Random(seed)
+    words = []
+    expected = []
+    for _ in range(10):
+        base = 4 * len(words)
+        value = rng.randrange(1, 2048)
+        offset = 4 * rng.randrange(32)
+        # Wrong-path words include illegal instructions as well as stores.
+        # The target addresses are relative to each 13-word block.
+        words.extend([
+            f"{(value << 20) | 0xf93:08x}",  # addi x31,x0,value
+            "018000ef",                      # jal x1,+24 -> word 7
+            "001f8f13",                      # addi x30,x31,1 (return)
+            "01ef9663",                      # bne x31,x30,+12 -> word 6
+            "ffffffff",
+            "01f02023",
+            "0180006f",                      # jal x0,+24 -> word 12
+            f"{((offset >> 5) << 25) | (1 << 20) | ((offset & 31) << 7) | 0x2023:08x}",
+            f"{(offset << 20) | 0x2103:08x}",  # lw x2,offset(x0)
+            "00110067",                      # jalr x0,1(x2) -> word 2
+            "ffffffff",
+            "01f02023",
+            "00000197",                      # auipc x3,0
+        ])
+        link = base + 8
+        expected.extend([
+            f"W 31 {value:08x} {base:08x}",
+            f"W 1 {link:08x} {base + 4:08x}",
+            f"M {offset:08x} {link:08x} 2",
+            f"W 2 {link:08x} {base + 32:08x}",
+            f"W 30 {value + 1:08x} {base + 8:08x}",
+            f"W 3 {base + 48:08x} {base + 48:08x}",
+        ])
+    return words, expected

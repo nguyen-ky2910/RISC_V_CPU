@@ -34,6 +34,8 @@ module trace_cpu;
         if (rst_n) begin
             if (Trap !== 0)
                 $fatal(1, "Fault at PC=%h cause=%0d value=%h", TrapPC, TrapCause, TrapValue);
+            if ((^{TraceRegWrite, TraceMemWrite}) === 1'bx)
+                $fatal(1, "Unknown write enable in trace");
             if (TraceRegWrite)
                 $display("W %0d %08h %08h", TraceRD, TraceResult, TracePC);
             if (TraceMemWrite)

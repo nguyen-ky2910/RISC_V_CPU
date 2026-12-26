@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import tempfile
 
-from reference import LENGTH, branches, program
+from reference import LENGTH, branches, control_flow, program
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,6 +36,8 @@ def simulate(folder):
 
 def compare(folder, label, words, expected):
     # End with JAL x0,0 to keep the fetch address inside the test ROM.
+    if len(words) > 255:
+        raise ValueError("The generated program must leave room for the terminal jump")
     image = words + ["0000006f"] + ["00000013"] * (255 - len(words))
     (folder / "memfile.mem").write_text("\n".join(image) + "\n")
     actual = [line for line in simulate(folder).splitlines() if line.startswith(("W ", "M "))]
@@ -49,6 +51,9 @@ def check_programs(folder, count=48):
     compile_test(folder, ROOT / "tests" / "trace_cpu.v")
     compare(folder, "branches", *branches())
     print("PASS 18 branch cases")
+    for seed in range(16):
+        compare(folder, f"control flow {seed}", *control_flow(seed))
+    print("PASS 16 jump and dependency programs")
     total = 0
     for seed in range(count):
         total += compare(folder, f"seed {seed}", *program(seed))
