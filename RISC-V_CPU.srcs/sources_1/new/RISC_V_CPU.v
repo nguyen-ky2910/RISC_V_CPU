@@ -10,9 +10,15 @@ module RISC_V_CPU(
     output [4:0] TraceRD,
     output TraceMemWrite,
     output [31:0] TraceAddress, TraceData,
-    output [1:0] TraceSize
+    output [1:0] TraceSize,
+
+    // The first synchronous fault is held stable until reset.
+    output Trap,
+    output [3:0] TrapCause,
+    output [31:0] TrapPC, TrapValue
 );
 
+    wire Stop, DataFaultM, MisalignedM;
     wire ValidD, FetchFaultD, DecodeFaultE;
     wire [3:0] DecodeCauseE;
     wire [31:0] DecodeValueE;
@@ -43,8 +49,8 @@ module RISC_V_CPU(
     instruction_fetch Fetch (
         .ValidD(ValidD),
         .FetchFaultD(FetchFaultD),
-        .FlushD(FlushD),
-        .StallF(StallF),
+        .FlushD(FlushD || Stop),
+        .StallF(StallF || Stop),
         .StallD(StallD),
         .clk(clk),
         .rst_n(rst_n),
@@ -63,7 +69,7 @@ module RISC_V_CPU(
         .DecodeValueE(DecodeValueE),
         .Funct3E(Funct3E),
         .JalrE(JalrE),
-        .FlushE(FlushE),
+        .FlushE(FlushE || Stop),
         .RS1_D(RS1_D),
         .RS2_D(RS2_D),
         .clk(clk),
@@ -97,10 +103,10 @@ module RISC_V_CPU(
         .JalrE(JalrE),
         .clk(clk),
         .rst_n(rst_n),
-        .RegWriteE(RegWriteE),
+        .RegWriteE(RegWriteE && !Stop),
         .ALUSrcE(ALUSrcE),
-        .MemWriteE(MemWriteE),
-        .ResultSrcE(ResultSrcE),
+        .MemWriteE(MemWriteE && !Stop),
+        .ResultSrcE(Stop ? 2'b00 : ResultSrcE),
         .JumpE(JumpE),
         .BranchE(BranchE),
         .ALUControlE(ALUControlE),
@@ -125,6 +131,8 @@ module RISC_V_CPU(
     );
 
     instruction_memory Memory (
+        .DataFaultM(DataFaultM),
+        .MisalignedM(MisalignedM),
         .StoreValidM(TraceMemWrite),
         .Funct3M(Funct3M),
         .clk(clk),
@@ -150,6 +158,26 @@ module RISC_V_CPU(
         .ALU_ResultW(ALU_ResultW),
         .ReadDataW(ReadDataW),
         .ResultW(ResultW)
+    );
+
+    trap_unit Trap_Unit (
+        .clk(clk),
+        .rst_n(rst_n),
+        .DecodeFaultE(DecodeFaultE),
+        .DecodeCauseE(DecodeCauseE),
+        .DecodeValueE(DecodeValueE),
+        .PCSrcE(PCSrcE),
+        .PCTargetE(PCTargetE),
+        .DataFaultM(DataFaultM),
+        .MisalignedM(MisalignedM),
+        .MemWriteM(MemWriteM),
+        .PCPlus4M(PCPlus4M),
+        .ALU_ResultM(ALU_ResultM),
+        .Stop(Stop),
+        .Trap(Trap),
+        .TrapCause(TrapCause),
+        .TrapPC(TrapPC),
+        .TrapValue(TrapValue)
     );
 
     hazard_unit Hazard_Unit (

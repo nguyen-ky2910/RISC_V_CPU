@@ -6,7 +6,7 @@ module data_memory(
     input clk, rst_n, WE,
     input [2:0] Funct3M,
     input [31:0] A, WD,
-    output AccessOK,
+    output AccessOK, MisalignedM,
     output reg [31:0] RD
 );
     (* ram_style = "block" *) reg [31:0] mem [0:255];
@@ -26,6 +26,7 @@ module data_memory(
     wire IsHalf = (Funct3M[1:0] == 2'b01);
     wire Aligned = IsByte || (IsHalf && !A[0]) ||
                    (Funct3M == 3'b010 && A[1:0] == 0);
+    assign MisalignedM = !Aligned;
     assign AccessOK = rst_n && (A[31:10] == 0) && Aligned && !(WE && Funct3M[2]);
 
     // Replicate narrow data so each lane needs only its own write enable.

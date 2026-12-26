@@ -8,7 +8,7 @@ module instruction_memory(
     input [4:0] RD_M,
     input [31:0] PCPlus4M, WriteDataM, ALU_ResultM,
 
-    output RegWriteW, StoreValidM,
+    output RegWriteW, StoreValidM, DataFaultM, MisalignedM,
     output [1:0] ResultSrcW,
     output [4:0] RD_W,
     output [31:0] PCPlus4W, ALU_ResultW, ReadDataW
@@ -23,10 +23,13 @@ module instruction_memory(
 
     // Use the same access check as the RAM, including size and alignment.
     assign StoreValidM = MemWriteM && AccessOK;
+    // Loads into x0 still perform address checks.
+    assign DataFaultM = rst_n && (MemWriteM || ResultSrcM == 2'b01) && !AccessOK;
 
     data_memory dmem (
         .Funct3M(Funct3M),
         .AccessOK(AccessOK),
+        .MisalignedM(MisalignedM),
         .clk(clk),
         .rst_n(rst_n),
         .WE(MemWriteM),

@@ -35,7 +35,8 @@ def simulate(folder):
 
 
 def compare(folder, label, words, expected):
-    image = words + ["00000013"] * (256 - len(words))
+    # End with JAL x0,0 to keep the fetch address inside the test ROM.
+    image = words + ["0000006f"] + ["00000013"] * (255 - len(words))
     (folder / "memfile.mem").write_text("\n".join(image) + "\n")
     actual = [line for line in simulate(folder).splitlines() if line.startswith(("W ", "M "))]
     for index, (want, got) in enumerate(zip_longest(expected, actual)):
