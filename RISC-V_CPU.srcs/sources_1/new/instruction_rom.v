@@ -1,20 +1,23 @@
 `timescale 1ns / 1ps
 
-// Read a word from the program image using a byte-addressed PC.
+// The ROM output register is the instruction field of IF/ID. Holding
+// ReadEnable low preserves the decoded instruction during a load stall.
 module instruction_rom(
-    input rst_n,
+    input clk, ReadEnable,
     input [31:0] A,
-    output [31:0] RD
+    output reg [31:0] RD
 );
-
-    reg [31:0] mem[0:255];
+    (* rom_style = "block" *) reg [31:0] mem [0:255];
     integer i;
     initial begin
         for (i = 0; i < 256; i = i + 1)
-            mem[i] = 32'h00000013; // NOP outside the program
+            mem[i] = 32'h00000013;
         $readmemh("memfile.mem", mem);
     end
 
-    assign RD = !rst_n ? 32'b0 :
-                (A[31:10] == 0 && A[1:0] == 0) ? mem[A[9:2]] : 32'h00000013;
+    // Reset and flush affect the valid bit outside the block RAM.
+    always @(posedge clk) begin
+        if (ReadEnable)
+            RD <= mem[A[9:2]];
+    end
 endmodule

@@ -4,9 +4,11 @@
 module tb_instruction_fetch;
     reg PCSrcE, rst_n, clk, stall;
     reg [31:0] PCTargetE;
+    wire ValidD, FetchFaultD;
     wire [31:0] InstrD, PCD, PCPlus4D;
 
     instruction_fetch caoky(
+        .ValidD(ValidD), .FetchFaultD(FetchFaultD),
         .FlushD(PCSrcE),
         .StallF(stall),
         .StallD(stall),
@@ -26,7 +28,7 @@ module tb_instruction_fetch;
         input [31:0] address;
         begin
             @(negedge clk);
-            if (PCD !== address || PCPlus4D !== address + 4 ||
+            if (ValidD !== 1 || FetchFaultD !== 0 || PCD !== address || PCPlus4D !== address + 4 ||
                 InstrD !== caoky.IM.mem[address[9:2]])
                 $fatal(1, "Fetch at %h returned PC=%h instruction=%h", address, PCD, InstrD);
         end
@@ -46,11 +48,22 @@ module tb_instruction_fetch;
         check_fetch(8);
         PCSrcE = 1;
         @(negedge clk);
-        if (InstrD !== 32'h00000013 || PCPlus4D !== 0)
+        if (ValidD !== 0 || InstrD !== 32'h00000013 || PCPlus4D !== 0)
             $fatal(1, "Wrong-path instruction after flush");
         PCSrcE = 0;
         check_fetch(32);
         check_fetch(36);
+        // The last word is valid. The next address must not wrap to ROM[0].
+        PCSrcE = 1; PCTargetE = 1020;
+        @(negedge clk);
+        PCSrcE = 0;
+        check_fetch(1020);
+        @(negedge clk);
+        if (FetchFaultD !== 1 || PCD !== 1024 || InstrD !== 32'h00000013)
+            $fatal(1, "Out-of-range fetch");
+        stall = 1;
+        @(negedge clk);
+        if (FetchFaultD !== 1 || PCD !== 1024) $fatal(1, "Stalled fetch fault");
         $display("PASS tb_instruction_fetch");
         $finish;
     end
