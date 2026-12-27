@@ -97,6 +97,8 @@ module tb_RISC_V_CPU;
         check_write(136, 1, 32'hdeadc000);
         check_write(140, 2, 32'hbeef0000);
         check_write(144, 31, 20);
+        // The ROM word after JAL is deliberately illegal. A fall-through
+        // must be caught by the trap monitor, even without a register write.
         repeat (6) begin
             @(posedge clk);
             if (TraceRegWrite)

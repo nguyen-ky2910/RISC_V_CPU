@@ -63,6 +63,9 @@ module tb_instruction_memory;
         end
     endtask
 
+    integer bit_index;
+    integer word_index;
+
     initial begin
         rst_n = 0; RegWriteM = 0; MemWriteM = 0; ResultSrcM = 0;
         RD_M = 5; PCPlus4M = 28; WriteDataM = 0; ALU_ResultM = 0; Funct3M = 0;
@@ -98,6 +101,20 @@ module tb_instruction_memory;
         check_load(2, 4, 32'h123478dd, 1);
         check_load(0, 4, 32'hffffffdd, 1);
         check_load(4, 5, 32'h00000078, 1);
+
+        // Give every word a distinct value before reading any of them.
+        // Reading back immediately after each store would hide address aliasing.
+        for (word_index = 0; word_index < 256; word_index = word_index + 1)
+            store(2, word_index * 4, 32'ha5100000 + word_index);
+        for (word_index = 0; word_index < 256; word_index = word_index + 1)
+            check_load(2, word_index * 4, 32'ha5100000 + word_index, 1);
+
+        // A byte store at each power-of-two offset must leave word zero intact.
+        for (bit_index = 2; bit_index < 10; bit_index = bit_index + 1) begin
+            store(0, 1 << bit_index, 32'hff);
+            check_load(2, 0, 32'ha5100000, 1);
+            check_load(2, 1 << bit_index, 32'ha51000ff, 1);
+        end
 
         ALU_ResultM = 32'h11223344;
         ResultSrcM = 0;
