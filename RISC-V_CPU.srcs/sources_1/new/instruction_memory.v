@@ -1,7 +1,9 @@
 `timescale 1ns / 1ps
 
 // Align memory data and destination metadata at the MEM/WB boundary.
-module instruction_memory(
+module instruction_memory #(
+    parameter integer DMEM_ADDR_BITS = 8
+) (
     input clk, rst_n, RegWriteM, MemWriteM,
     input [1:0] ResultSrcM,
     input [2:0] Funct3M,
@@ -26,7 +28,7 @@ module instruction_memory(
     // Loads into x0 still perform address checks.
     assign DataFaultM = rst_n && (MemWriteM || ResultSrcM == 2'b01) && !AccessOK;
 
-    data_memory dmem (
+    data_memory #(.ADDR_BITS(DMEM_ADDR_BITS)) dmem (
         .Funct3M(Funct3M),
         .AccessOK(AccessOK),
         .MisalignedM(MisalignedM),

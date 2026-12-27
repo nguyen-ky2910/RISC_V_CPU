@@ -2,14 +2,17 @@
 
 // Little-endian data RAM. The registered read port is part of MEM/WB.
 // Address checks and lane selection use the incoming MEM request.
-module data_memory(
+module data_memory #(
+    parameter integer ADDR_BITS = 8
+) (
     input clk, rst_n, WE,
     input [2:0] Funct3M,
     input [31:0] A, WD,
     output AccessOK, MisalignedM,
     output reg [31:0] RD
 );
-    (* ram_style = "block" *) reg [31:0] mem [0:255];
+    localparam integer WORDS = 1 << ADDR_BITS;
+    (* ram_style = "block" *) reg [31:0] mem [0:WORDS-1];
     reg [31:0] WordW;
     reg [2:0] Funct3W;
     reg [1:0] LaneW;
@@ -17,17 +20,17 @@ module data_memory(
 
     integer i;
     initial begin
-        for (i = 0; i < 256; i = i + 1)
+        for (i = 0; i < WORDS; i = i + 1)
             mem[i] = 32'b0;
     end
 
-    wire [7:0] index = A[9:2];
+    wire [ADDR_BITS-1:0] index = A[ADDR_BITS+1:2];
     wire IsByte = (Funct3M[1:0] == 2'b00);
     wire IsHalf = (Funct3M[1:0] == 2'b01);
     wire Aligned = IsByte || (IsHalf && !A[0]) ||
                    (Funct3M == 3'b010 && A[1:0] == 0);
     assign MisalignedM = !Aligned;
-    assign AccessOK = rst_n && (A[31:10] == 0) && Aligned && !(WE && Funct3M[2]);
+    assign AccessOK = rst_n && (A[31:ADDR_BITS+2] == 0) && Aligned && !(WE && Funct3M[2]);
 
     // Replicate narrow data so each lane needs only its own write enable.
     wire [31:0] WriteWord = IsByte ? {4{WD[7:0]}} : IsHalf ? {2{WD[15:0]}} : WD;

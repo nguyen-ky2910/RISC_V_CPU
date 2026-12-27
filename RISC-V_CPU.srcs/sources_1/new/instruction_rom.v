@@ -2,17 +2,23 @@
 
 // The ROM output register is the instruction field of IF/ID. Holding
 // ReadEnable low preserves the decoded instruction during a load stall.
-module instruction_rom(
+module instruction_rom #(
+    parameter integer ADDR_BITS = 8,
+    parameter INIT_FILE = "memfile.mem"
+) (
     input clk, ReadEnable,
-    input [7:0] A,
+    input [ADDR_BITS-1:0] A,
     output reg [31:0] RD
 );
-    (* rom_style = "block" *) reg [31:0] mem [0:255];
+    localparam integer WORDS = 1 << ADDR_BITS;
+    (* rom_style = "block" *) reg [31:0] mem [0:WORDS-1];
     integer i;
     initial begin
-        for (i = 0; i < 256; i = i + 1)
+        for (i = 0; i < WORDS; i = i + 1)
             mem[i] = 32'h00000013;
-        $readmemh("memfile.mem", mem);
+        // An empty name selects a NOP-filled ROM for simulation fixtures.
+        if (INIT_FILE != "")
+            $readmemh(INIT_FILE, mem);
     end
 
     // Reset and flush affect the valid bit outside the block RAM.

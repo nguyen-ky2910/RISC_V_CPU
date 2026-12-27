@@ -1,7 +1,12 @@
 `timescale 1ns / 1ps
 
 // Five-stage processor with independent register and store trace channels.
-module RISC_V_CPU(
+module RISC_V_CPU #(
+    // Widths count word address bits. Eight bits select 256 32-bit words.
+    parameter integer IMEM_ADDR_BITS = 8,
+    parameter integer DMEM_ADDR_BITS = 8,
+    parameter IMEM_FILE = "memfile.mem"
+) (
     input clk, rst_n,
 
     // Sample each channel on a rising edge when its write enable is high.
@@ -63,7 +68,10 @@ module RISC_V_CPU(
     assign TraceData = WriteDataM;
     assign TraceSize = Funct3M[1:0];
 
-    instruction_fetch Fetch (
+    instruction_fetch #(
+        .IMEM_ADDR_BITS(IMEM_ADDR_BITS),
+        .IMEM_FILE(IMEM_FILE)
+    ) Fetch (
         .ValidD(ValidD),
         .FetchFaultD(FetchFaultD),
         .FlushD(FlushD),
@@ -147,7 +155,7 @@ module RISC_V_CPU(
         .ForwardB_E(ForwardBE)
     );
 
-    instruction_memory Memory (
+    instruction_memory #(.DMEM_ADDR_BITS(DMEM_ADDR_BITS)) Memory (
         .DataFaultM(DataFaultM),
         .MisalignedM(MisalignedM),
         .StoreValidM(TraceMemWrite),
