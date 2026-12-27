@@ -68,12 +68,13 @@ def program(seed):
             events.append(f"W {rd} {value:08x} {n * 4:08x}")
         words.append(f"{word:08x}")
 
-    return words, events
+    return words, events, list(range(0, LENGTH * 4, 4))
 
 
 def branches():
     """Exercise both outcomes of each RV32I branch with back-to-back producers."""
     words, events = [], []
+    pcs = []
     for f in (0, 1, 4, 5, 6, 7):
         for x, y in ((-1, 1), (1, -1), (0, 0)):
             taken = {
@@ -82,6 +83,8 @@ def branches():
                 6: (x & MASK) < (y & MASK), 7: (x & MASK) >= (y & MASK),
             }[f]
             pc = 4 * len(words)
+            path = (0, 1, 2, 5) if taken else range(6)
+            pcs.extend(pc + 4 * i for i in path)
             words.extend([
                 f"{((x & 0xfff) << 20) | 0x93:08x}",   # addi x1,x0,x
                 f"{((y & 0xfff) << 20) | 0x113:08x}",  # addi x2,x0,y
@@ -95,7 +98,7 @@ def branches():
                 events.append(f"W 3 00000001 {pc + 12:08x}")
                 events.append(f"W 4 00000002 {pc + 16:08x}")
             events.append(f"W 5 00000003 {pc + 20:08x}")
-    return words, events
+    return words, events, pcs
 
 
 def control_flow(seed):
@@ -103,6 +106,7 @@ def control_flow(seed):
     rng = random.Random(seed)
     words = []
     expected = []
+    pcs = []
     for _ in range(10):
         base = 4 * len(words)
         value = rng.randrange(1, 2048)
@@ -124,6 +128,7 @@ def control_flow(seed):
             "01f02023",
             "00000197",                      # auipc x3,0
         ])
+        pcs.extend(base + 4 * i for i in (0, 1, 7, 8, 9, 2, 3, 6, 12))
         link = base + 8
         expected.extend([
             f"W 31 {value:08x} {base:08x}",
@@ -133,4 +138,4 @@ def control_flow(seed):
             f"W 30 {value + 1:08x} {base + 8:08x}",
             f"W 3 {base + 48:08x} {base + 48:08x}",
         ])
-    return words, expected
+    return words, expected, pcs

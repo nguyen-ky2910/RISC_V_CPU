@@ -3,10 +3,10 @@
 // Check the complete register and store sequence of the bundled program.
 module tb_RISC_V_CPU;
     reg clk, rst_n;
-    integer stores;
+    integer stores, loop_visits;
 
     // Use only public ports. The same scoreboard also runs on the synthesized netlist.
-    wire TraceRegWrite, TraceMemWrite, Trap;
+    wire RetireValid, TraceRegWrite, TraceMemWrite, Trap;
     wire [4:0] TraceRD;
     wire [31:0] TracePC, TraceResult, TraceAddress, TraceData;
     wire [1:0] TraceSize;
@@ -15,7 +15,7 @@ module tb_RISC_V_CPU;
 
     RISC_V_CPU caoky(
         .clk(clk), .rst_n(rst_n),
-        .TraceRegWrite(TraceRegWrite), .TraceRD(TraceRD),
+        .RetireValid(RetireValid), .TraceRegWrite(TraceRegWrite), .TraceRD(TraceRD),
         .TracePC(TracePC), .TraceResult(TraceResult),
         .TraceMemWrite(TraceMemWrite), .TraceAddress(TraceAddress),
         .TraceData(TraceData), .TraceSize(TraceSize),
@@ -44,8 +44,14 @@ module tb_RISC_V_CPU;
     always @(posedge clk) begin
         if (rst_n && Trap !== 0)
             $fatal(1, "Trap at %h cause %0d value %h", TrapPC, TrapCause, TrapValue);
-        if (rst_n && ((^ {TraceRegWrite, TraceMemWrite}) === 1'bx))
+        if (rst_n && ((^ {RetireValid, TraceRegWrite, TraceMemWrite}) === 1'bx))
             $fatal(1, "Unknown write enable");
+        if (!rst_n)
+            loop_visits <= 0;
+        else if (RetireValid && TracePC == 148)
+            loop_visits <= loop_visits + 1;
+        if (rst_n && TraceRegWrite && !RetireValid)
+            $fatal(1, "Register write outside a valid WB slot");
         if (!rst_n)
             stores <= 0;
         else if (TraceMemWrite) begin
@@ -101,10 +107,13 @@ module tb_RISC_V_CPU;
         // must be caught by the trap monitor, even without a register write.
         repeat (6) begin
             @(posedge clk);
+            if (RetireValid && TracePC !== 148)
+                $fatal(1, "Unexpected retirement after the final JAL at %h", TracePC);
             if (TraceRegWrite)
                 $fatal(1, "Unexpected register write after the final JAL");
         end
         @(negedge clk);
+        if (loop_visits < 2) $fatal(1, "The terminal JAL did not repeat");
         if (stores !== 2) $fatal(1, "Expected two stores, saw %0d", stores);
         $display("PASS tb_RISC_V_CPU");
         $finish;

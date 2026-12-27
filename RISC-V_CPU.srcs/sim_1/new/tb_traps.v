@@ -3,7 +3,7 @@
 // Check fault ordering using the public trace signals and the final RAM state.
 module tb_traps;
     reg clk, rst_n;
-    wire Trap, TraceRegWrite, TraceMemWrite;
+    wire Trap, RetireValid, TraceRegWrite, TraceMemWrite;
     wire [3:0] TrapCause;
     wire [31:0] TrapPC, TrapValue;
     integer i, checks;
@@ -11,7 +11,7 @@ module tb_traps;
     RISC_V_CPU caoky(
         .clk(clk), .rst_n(rst_n),
         .Trap(Trap), .TrapCause(TrapCause), .TrapPC(TrapPC), .TrapValue(TrapValue),
-        .TraceRegWrite(TraceRegWrite), .TraceMemWrite(TraceMemWrite)
+        .RetireValid(RetireValid), .TraceRegWrite(TraceRegWrite), .TraceMemWrite(TraceMemWrite)
     );
     initial clk = 0;
     always #5 clk = ~clk;
@@ -45,7 +45,7 @@ module tb_traps;
                            checks, Trap, TrapCause, TrapPC, TrapValue);
                 if ({caoky.StallF, caoky.StallD, caoky.FlushD, caoky.FlushE} !== 4'b1011)
                     $fatal(1, "The fault must freeze fetch and discard both younger slots");
-                if ({TraceRegWrite, TraceMemWrite} !== 0)
+                if ({RetireValid, TraceRegWrite, TraceMemWrite} !== 0)
                     $fatal(1, "Side effect after trap");
                 @(negedge clk);
             end

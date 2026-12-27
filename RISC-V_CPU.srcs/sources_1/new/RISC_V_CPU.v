@@ -6,6 +6,8 @@ module RISC_V_CPU(
 
     // Sample each channel on a rising edge when its write enable is high.
     output TraceRegWrite,
+    // Every completed instruction reports its PC, including branches and x0 writes.
+    output reg RetireValid,
     output [31:0] TracePC, TraceResult,
     output [4:0] TraceRD,
     output TraceMemWrite,
@@ -32,6 +34,21 @@ module RISC_V_CPU(
     wire StallF, StallD, FlushD, FlushE;
     wire [2:0] Funct3E, Funct3M;
     wire [1:0] ForwardBE, ForwardAE;
+
+    // Move validity with the instruction PC. Stop can cancel EX while an
+    // older MEM instruction still completes. A failing load/store never retires.
+    reg ValidE, ValidM;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            ValidE <= 1'b0;
+            ValidM <= 1'b0;
+            RetireValid <= 1'b0;
+        end else begin
+            ValidE <= ValidD && !FlushE;
+            ValidM <= ValidE && !Stop;
+            RetireValid <= ValidM && !DataFaultM;
+        end
+    end
 
     // A write to x0 has no architectural effect. The PC belongs to the
     // instruction at WB, even when a branch has already redirected fetch.

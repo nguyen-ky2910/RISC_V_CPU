@@ -34,13 +34,23 @@ def simulate(folder):
     return result.stdout
 
 
-def compare(folder, label, words, expected):
+def compare(folder, label, words, expected, pcs):
     # End with JAL x0,0 to keep the fetch address inside the test ROM.
     if len(words) > 255:
         raise ValueError("The generated program must leave room for the terminal jump")
     image = words + ["0000006f"] + ["00000013"] * (255 - len(words))
     (folder / "memfile.mem").write_text("\n".join(image) + "\n")
-    actual = [line for line in simulate(folder).splitlines() if line.startswith(("W ", "M "))]
+    lines = simulate(folder).splitlines()
+    # Verify branches, stores, hints and writes to x0 even when no register changes.
+    retired = [int(line[2:], 16) for line in lines if line.startswith("P ")]
+    final_pc = 4 * len(words)
+    if len(retired) < len(pcs) + 2:
+        raise AssertionError(f"{label} did not reach and repeat its terminal jump")
+    for index, pc in enumerate(retired):
+        want = pcs[index] if index < len(pcs) else final_pc
+        if pc != want:
+            raise AssertionError(f"{label} retirement {index} expected PC {want}, got {pc}")
+    actual = [line for line in lines if line.startswith(("W ", "M "))]
     for index, (want, got) in enumerate(zip_longest(expected, actual)):
         if want != got:
             raise AssertionError(f"{label} event {index} expected {want}, got {got}")
